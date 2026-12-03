@@ -30,3 +30,5 @@ YT_UPLOAD = env("YT_UPLOAD", "true").lower() == "true"
 IG_UPLOAD = env("IG_UPLOAD", "true").lower() == "true"
 # 유튜브 카테고리: 22 = 인물/블로그, 24 = 엔터테인먼트, 27 = 교육
 YT_CATEGORY = env("YT_CATEGORY", "24")
+# 유튜브 공개 시각(한국시간). 이 시각 전에 올리면 예약 공개, 지났으면 바로 공개. 비우면 항상 바로 공개
+YT_PUBLISH_TIME = env("YT_PUBLISH_TIME", "18:00")

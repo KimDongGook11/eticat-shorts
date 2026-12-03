@@ -39,6 +39,18 @@ def next_item():
     return None
 
 
+def _publish_at():
+    """오늘 YT_PUBLISH_TIME(KST)이 아직 안 지났으면 그 시각(UTC ISO), 지났으면 None(바로 공개)."""
+    if not config.YT_PUBLISH_TIME:
+        return None
+    h, m = map(int, config.YT_PUBLISH_TIME.split(":"))
+    now = dt.datetime.now(KST)
+    at = now.replace(hour=h, minute=m, second=0, microsecond=0)
+    if at - now < dt.timedelta(minutes=3):
+        return None
+    return at.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _yt_description(meta):
     desc = meta.get("description", "").strip()
     tags = " ".join("#" + t.replace(" ", "") for t in meta.get("tags", [])[:3])
@@ -76,12 +88,13 @@ def run(dry=False):
         try:
             # 0초 화면 = 썸네일 (쇼츠는 API 썸네일이 무시될 수 있지만, 0초 화면 자체를 표지로 만들어 둠)
             thumb = instagram.cover_frame(video, d / "cover.jpg")
+            pub_at = _publish_at() if meta.get("privacy", "public") == "public" else None
             vid, st = youtube.upload(str(video), meta["title"], _yt_description(meta), meta.get("tags", []),
-                                     privacy=meta.get("privacy", "public"), thumb=thumb,
+                                     privacy=meta.get("privacy", "public"), thumb=thumb, publish_at=pub_at,
                                      made_with_ai=meta.get("made_with_ai", True))
-            state["youtube"] = {"id": vid, "status": st, "url": f"https://youtube.com/shorts/{vid}",
+            state["youtube"] = {"id": vid, "status": st, "publish_at": pub_at, "url": f"https://youtube.com/shorts/{vid}",
                                 "at": dt.datetime.now(KST).isoformat(timespec="seconds")}
-            if youtube.privacy_lock_hint(meta.get("privacy", "public"), st):
+            if not pub_at and youtube.privacy_lock_hint(meta.get("privacy", "public"), st):
                 errors.append("유튜브가 '비공개'로 잠겼어요 (API 감사 전 프로젝트일 수 있음). 스튜디오에서 확인하세요.")
             if meta.get("playlist"):
                 youtube.add_to_playlist(vid, meta["playlist"])
