@@ -1,0 +1,57 @@
+name: 매일 업로드 (유튜브 쇼츠 + 인스타 릴스)
+
+on:
+  schedule:
+    - cron: "47 8 * * *"   # 매일 17:47 KST 시작 → 18시 전후 공개 (GitHub 예약은 몇 분 늦을 수 있음)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "무엇이 올라갈지 확인만 (true/false)"
+        default: "false"
+
+permissions:
+  contents: write   # 인스타 임시 공개 주소(Release) + 업로드 기록 저장
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # 예약 실행은 Variables에 AUTO_PUBLISH=true를 넣어야 시작 (연결 점검 끝난 뒤 켜기). 수동 실행은 언제든 가능
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PAUSED: ${{ vars.PAUSED }}
+      YT_UPLOAD: ${{ vars.YT_UPLOAD }}
+      IG_UPLOAD: ${{ vars.IG_UPLOAD }}
+      YT_CATEGORY: ${{ vars.YT_CATEGORY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: 프로그램 설치
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q -r requirements.txt
+      - name: 업로드
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then python -m eticat.publish --dry-run; else python -m eticat.publish; fi
+      - name: 업로드 기록 저장
+        if: always()
+        run: |
+          git config user.name "eticat-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A queue state
+          git diff --cached --quiet || (git commit -m "업로드 기록 $(TZ=Asia/Seoul date +%F)" && git push)
