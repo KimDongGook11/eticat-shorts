@@ -57,9 +57,27 @@ def _yt_description(meta):
     return f"{desc}\n\n{tags} #shorts\n구독: https://www.youtube.com/{config.CHANNEL_HANDLE}".strip()
 
 
-def run(dry=False):
+def _already_today():
+    """오늘(KST) 이미 한 편 올렸는지. 예약 실행이 늦거나 여러 번 돌아도 하루 한 편만 올리기 위한 장치."""
+    today = _today()
+    for f in config.STATE_DIR.glob("*.json"):
+        try:
+            st = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for k in ("youtube", "instagram"):
+            if (st.get(k) or {}).get("at", "").startswith(today):
+                return f.stem
+    return None
+
+
+def run(dry=False, force=False):
     if config.PAUSED:
         print("PAUSED=true → 업로드 멈춤 상태")
+        return 0
+    done_today = _already_today()
+    if done_today and not force:
+        print(f"오늘은 이미 올렸어요({done_today}). 하루 한 편만 올려요.")
         return 0
     item = next_item()
     if not item:
@@ -127,4 +145,4 @@ def run(dry=False):
 
 
 if __name__ == "__main__":
-    sys.exit(run(dry="--dry-run" in sys.argv))
+    sys.exit(run(dry="--dry-run" in sys.argv, force="--force" in sys.argv))
