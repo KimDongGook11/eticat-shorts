@@ -74,8 +74,10 @@ def run(dry=False):
 
     if want_yt and youtube.enabled() and not state.get("youtube"):
         try:
+            # 0초 화면 = 썸네일 (쇼츠는 API 썸네일이 무시될 수 있지만, 0초 화면 자체를 표지로 만들어 둠)
+            thumb = instagram.cover_frame(video, d / "cover.jpg")
             vid, st = youtube.upload(str(video), meta["title"], _yt_description(meta), meta.get("tags", []),
-                                     privacy=meta.get("privacy", "public"),
+                                     privacy=meta.get("privacy", "public"), thumb=thumb,
                                      made_with_ai=meta.get("made_with_ai", True))
             state["youtube"] = {"id": vid, "status": st, "url": f"https://youtube.com/shorts/{vid}",
                                 "at": dt.datetime.now(KST).isoformat(timespec="seconds")}
