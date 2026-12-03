@@ -7,7 +7,7 @@ python -m eticat.check --test-upload  → 3초짜리 시험 영상을 유튜브�
 import subprocess
 import sys
 
-from . import instagram, youtube
+from . import config, instagram, telegram, youtube
 
 
 def main():
@@ -28,6 +28,12 @@ def main():
             print("인스타 연결 실패:", e)
     else:
         print("인스타: Secrets(IG_USER_ID / IG_ACCESS_TOKEN) 없음")
+
+    if telegram.enabled():
+        telegram.send(f"[{config.BRAND_NAME}] 텔레그램 알림 연결 확인 ✅ 업로드 결과가 이 방으로 와요.")
+        print("텔레그램: 시험 메시지 보냄")
+    else:
+        print("텔레그램: Secrets(TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID) 없음")
 
     if "--test-upload" in sys.argv and youtube.enabled():
         subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0x151b33:s=1080x1920:d=3", "-f", "lavfi",
