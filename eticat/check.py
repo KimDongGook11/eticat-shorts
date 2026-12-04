@@ -7,7 +7,7 @@ python -m eticat.check --test-upload  → 3초짜리 시험 영상을 유튜브�
 import subprocess
 import sys
 
-from . import config, instagram, telegram, youtube
+from . import analytics, config, instagram, telegram, youtube
 
 
 def main():
@@ -15,6 +15,10 @@ def main():
     if youtube.enabled():
         try:
             print("유튜브 채널:", youtube.channel())
+            try:
+                analytics.check()
+            except Exception as e:
+                print("유튜브 분석: 권한 없음 → refresh token을 yt-analytics.readonly 범위까지 포함해 다시 받아야 해요", str(e)[:120])
         except Exception as e:
             ok = False
             print("유튜브 연결 실패:", e)
