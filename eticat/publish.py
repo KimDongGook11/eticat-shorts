@@ -64,6 +64,32 @@ def _wait_for_ig(dry=False):
         time.sleep(secs)
 
 
+IG_TOKEN_DAYS = 60
+
+
+def _ig_token_note():
+    """인스타 토큰은 약 60일짜리. 토큰이 바뀌면(지문이 달라지면) 발급일을 오늘로 다시 잡고,
+    50일이 지나면 매일 텔레그램 요약에 '토큰 다시 받기' 알림을 붙여요."""
+    if not config.IG_ACCESS_TOKEN:
+        return None
+    import hashlib
+    fp = hashlib.sha256(config.IG_ACCESS_TOKEN.encode()).hexdigest()[:12]
+    path = config.STATE_DIR / "ig_token.json"
+    try:
+        info = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        info = {}
+    if info.get("fingerprint") != fp:
+        info = {"fingerprint": fp, "issued": info.get("issued") if not info.get("fingerprint") and info.get("issued") else _today()}
+        config.STATE_DIR.mkdir(exist_ok=True)
+        path.write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+    left = IG_TOKEN_DAYS - (dt.date.fromisoformat(_today()) - dt.date.fromisoformat(info["issued"])).days
+    if left <= 10:
+        return (f"⚠️ 인스타 토큰 만료 {'D-' + str(left) if left > 0 else '지남'} "
+                f"(발급 {info['issued']}). 메타 개발자 화면에서 토큰을 다시 생성해 GitHub Secret IG_ACCESS_TOKEN을 바꿔 주세요.")
+    return None
+
+
 def _yt_description(meta):
     desc = meta.get("description", "").strip()
     tags = " ".join("#" + t.replace(" ", "") for t in meta.get("tags", [])[:3])
@@ -154,6 +180,8 @@ def run(dry=False, force=False):
     lines += errors
     if not done:
         lines.append("→ 실패한 쪽은 다음 실행 때 다시 올려요.")
+    if config.IG_UPLOAD and (note := _ig_token_note()):
+        lines.append(note)
     telegram.send("\n".join(lines))
     return 1 if errors and not done else 0
 
