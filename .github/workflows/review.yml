@@ -1,0 +1,47 @@
+name: 검토함 (텔레그램 승인)
+
+on:
+  push:
+    branches: [main]
+    paths: ["review/**"]        # 제작 세션이 새 영상을 넣으면 바로 텔레그램으로 보냄
+  schedule:
+    - cron: "23 * * * *"        # 매시간: 텔레그램 답장(승인/보류) 처리
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "send(검토 영상 보내기) / poll(답장 처리)"
+        default: poll
+
+concurrency:
+  group: review
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt
+      - name: 검토 영상 보내기
+        if: github.event_name == 'push' || inputs.action == 'send'
+        run: python -m eticat.review send
+      - name: 답장 처리
+        run: python -m eticat.review poll
+      - name: 기록 저장
+        run: |
+          git config user.name "eticat-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A queue review state
+          git diff --cached --quiet || (git commit -m "검토함 처리 $(TZ=Asia/Seoul date '+%F %H:%M')" && git pull --rebase -q origin main && git push)
