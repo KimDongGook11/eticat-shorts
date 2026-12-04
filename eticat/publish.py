@@ -11,6 +11,7 @@ python -m eticat.publish --dry-run  → 무엇이 올라갈지만 출력
 """
 import datetime as dt
 import json
+import time
 import shutil
 import sys
 
@@ -49,6 +50,18 @@ def _publish_at():
     if at - now < dt.timedelta(minutes=3):
         return None
     return at.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _wait_for_ig(dry=False):
+    """인스타는 예약 공개가 없어서, 유튜브 공개 시각 2분 전까지 기다렸다가 올림(처리에 1~2분 걸림)."""
+    at = _publish_at()
+    if not at or dry:
+        return
+    target = dt.datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc) - dt.timedelta(minutes=2)
+    secs = (target - dt.datetime.now(dt.timezone.utc)).total_seconds()
+    if 0 < secs < 70 * 60:
+        print(f"  인스타는 {config.YT_PUBLISH_TIME} 공개에 맞춰 {int(secs // 60)}분 기다렸다 올려요")
+        time.sleep(secs)
 
 
 def _yt_description(meta):
@@ -120,6 +133,7 @@ def run(dry=False, force=False):
             errors.append(f"유튜브 실패: {e}")
 
     if want_ig and instagram.enabled() and not state.get("instagram"):
+        _wait_for_ig(dry)
         try:
             mid, link = instagram.publish_reel(str(video), meta.get("ig_caption") or meta["title"])
             state["instagram"] = {"id": mid, "url": link, "at": dt.datetime.now(KST).isoformat(timespec="seconds")}

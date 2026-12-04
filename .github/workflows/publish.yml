@@ -28,7 +28,7 @@ jobs:
     # 예약 실행은 Variables에 AUTO_PUBLISH=true를 넣어야 시작 (연결 점검 끝난 뒤 켜기). 수동 실행은 언제든 가능
     if: github.event_name == 'workflow_dispatch' || vars.AUTO_PUBLISH == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 80
     env:
       YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
       YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
@@ -44,6 +44,8 @@ jobs:
       YT_CATEGORY: ${{ vars.YT_CATEGORY }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # 앞 실행이 남긴 업로드 기록까지 받아서 하루 한 편 장치가 작동하도록
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
