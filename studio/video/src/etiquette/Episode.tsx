@@ -75,7 +75,7 @@ export const useMouth = (id: string, from: number) => {
 export const Badge: React.FC<{ dark?: boolean }> = ({ dark }) => (
   <div style={{ position: "absolute", top: 86, left: 0, right: 0, display: "flex", justifyContent: "center" }}>
     <Pill bg={dark ? "rgba(255,255,255,0.14)" : "rgba(29,39,71,0.1)"} color={dark ? K.white : K.navy} size={34}>
-      세대공감 에티캣 #{useEp().no}
+      에티캣 #{useEp().no}
     </Pill>
   </div>
 );
@@ -584,7 +584,7 @@ const CtaScene: React.FC = () => {
         </Pill>
       </div>
       <div style={{ position: "absolute", top: 1290, left: 0, right: 0, textAlign: "center", fontFamily: FONT, fontWeight: 800, fontSize: 40, color: "rgba(255,255,255,0.75)", opacity: next }}>
-        세대공감 에티캣 · @eticat2080
+        에티캣 · @eticat2080
       </div>
       <WordCaption id="n5" from={V.n5} top={1450} />
       <Source dark />

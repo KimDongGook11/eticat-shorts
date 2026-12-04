@@ -1,4 +1,4 @@
-# 주간 제작 에이전트 작업 지침 (세대공감 에티캣)
+# 주간 제작 에이전트 작업 지침 (에티캣)
 
 매주 월요일 예약 작업으로 시작되는 AI 제작 세션이 이 순서를 그대로 따른다.
 목표: 지난주 성과를 보고 판단 → 다음 영상을 만들어 **검토함(review/)** 에 넣기. 업로드는 사람이 텔레그램으로 승인한 뒤 자동으로 된다.
@@ -49,7 +49,7 @@ cd <저장소>/studio && python3 -c "import numpy" || pip install numpy
 5. 렌더: `npx remotion render EtiquetteEp<no>v2 out/ep<no>.mp4 --codec=h264 --crf=18 --log=error`
    → `ffmpeg -y -i out/ep<no>.mp4 -c:v copy -af loudnorm=I=-14:TP=-1.5:LRA=11 -c:a aac -b:a 192k -ar 48000 review/<폴더>/video.mp4`
 6. `review/<폴더>/meta.json`: `queue`에 남은 기존 영상의 meta.json과 같은 형식(title, description, tags, ig_caption, playlist).
-   - title: 질문형 + 이모지 1개 + `#세대공감에티캣`. ig_caption은 **정답을 밝히지 않는 퀴즈형**.
+   - title: 질문형 + 이모지 1개 + `#에티캣`. ig_caption은 **정답을 밝히지 않는 퀴즈형**.
    - description과 ig_caption에 출처(기관·시기·표본) 필수.
 7. `plan/topics.md` 상태를 ✅로.
 
@@ -62,3 +62,6 @@ cd <저장소>/studio && python3 -c "import numpy" || pip install numpy
 - queue/에 직접 넣기, 업로드 실행, GitHub Secrets·Variables 변경.
 - 확인 안 된 수치 사용, 특정 세대 비하 표현.
 - 엔진(EpisodeV2.tsx) 대규모 수정. 작은 조정은 되지만 기존 3~5화 스틸이 깨지지 않는지 확인.
+
+## 이름
+- 채널 이름은 **에티캣**(2026-12-04 변경, 핸들 @eticat2080). 재생목록 이름은 기존 "세대공감 에티캣 · 회사생활"을 그대로 쓴다(바꾸면 재생목록이 새로 생김).

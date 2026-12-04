@@ -21,7 +21,7 @@ TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID = env("TELEGRAM_CHAT_ID")
 
 # --- 운영 설정 (GitHub Variables로 바꿀 수 있음) ---
-BRAND_NAME = env("BRAND_NAME", "세대공감 에티캣")
+BRAND_NAME = env("BRAND_NAME", "에티캣")
 CHANNEL_HANDLE = env("CHANNEL_HANDLE", "@eticat2080")
 # 업로드 멈춤: Variables에 PAUSED=true
 PAUSED = env("PAUSED", "false").lower() == "true"
