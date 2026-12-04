@@ -11,6 +11,7 @@ python -m eticat.publish --dry-run  → 무엇이 올라갈지만 출력
 """
 import datetime as dt
 import json
+import os
 import time
 import shutil
 import sys
@@ -52,16 +53,36 @@ def _publish_at():
     return at.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+IG_MAX_WAIT = 70 * 60
+
+
 def _wait_for_ig(dry=False):
-    """인스타는 예약 공개가 없어서, 유튜브 공개 시각 2분 전까지 기다렸다가 올림(처리에 1~2분 걸림)."""
+    """인스타는 예약 공개가 없어서, 유튜브 공개 시각 2분 전까지 기다렸다가 올림(처리에 1~2분 걸림).
+    공개 시각이 70분 넘게 남았으면 기다리지도 올리지도 않고 False → 인스타는 다음 실행 때 올림
+    (새벽에 늦게 돈 예약 실행이 인스타에만 16시간 일찍 올린 일이 있었음)."""
     at = _publish_at()
     if not at or dry:
-        return
+        return True
     target = dt.datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc) - dt.timedelta(minutes=2)
     secs = (target - dt.datetime.now(dt.timezone.utc)).total_seconds()
-    if 0 < secs < 70 * 60:
+    if secs >= IG_MAX_WAIT:
+        return False
+    if secs > 0:
         print(f"  인스타는 {config.YT_PUBLISH_TIME} 공개에 맞춰 {int(secs // 60)}분 기다렸다 올려요")
         time.sleep(secs)
+    return True
+
+
+# 예약 실행(17:07·17:37·18:17 KST)이 이 시간대 밖에서 시작되면 아무것도 안 올림.
+# GitHub 예약 실행이 몇 시간씩 늦으면 자정을 넘겨 '다음 날 몫'을 새벽에 올려 버리기 때문.
+SCHEDULE_WINDOW_KST = (16, 20)   # 16:00 이상 20:00 미만
+
+
+def _late_schedule():
+    if os.environ.get("GITHUB_EVENT_NAME") != "schedule":
+        return False
+    h = dt.datetime.now(KST).hour
+    return not (SCHEDULE_WINDOW_KST[0] <= h < SCHEDULE_WINDOW_KST[1])
 
 
 IG_TOKEN_DAYS = 60
@@ -114,11 +135,16 @@ def run(dry=False, force=False):
     if config.PAUSED:
         print("PAUSED=true → 업로드 멈춤 상태")
         return 0
-    done_today = _already_today()
-    if done_today and not force:
-        print(f"오늘은 이미 올렸어요({done_today}). 하루 한 편만 올려요.")
+    if _late_schedule():
+        print(f"예약 실행이 너무 늦게 시작됐어요({dt.datetime.now(KST):%H:%M} KST). 이번엔 건너뛰고 다음 예약 때 올려요.")
         return 0
     item = next_item()
+    # 한쪽만 올라간 영상(인스타 대기·실패)은 같은 날이라도 마저 올림. 새 영상은 하루 한 편만.
+    partial = item and (config.STATE_DIR / f"{item[0].name}.json").exists()
+    done_today = _already_today()
+    if done_today and not force and not partial:
+        print(f"오늘은 이미 올렸어요({done_today}). 하루 한 편만 올려요.")
+        return 0
     if not item:
         print("올릴 영상이 없어요 (대기열 비었거나 날짜 대기).")
         left = len([p for p in config.QUEUE_DIR.glob("*/video.mp4")]) if config.QUEUE_DIR.exists() else 0
@@ -133,7 +159,7 @@ def run(dry=False, force=False):
     if dry:
         return 0
 
-    errors = []
+    errors, notes = [], []
     # 켜 둔 쪽(YT_UPLOAD/IG_UPLOAD)은 연결 정보가 없으면 '실패'로 남겨 영상을 지우지 않음 (나중에 연결하면 그때 올라감)
     want_yt, want_ig = config.YT_UPLOAD, config.IG_UPLOAD
     if want_yt and not youtube.enabled():
@@ -159,12 +185,14 @@ def run(dry=False, force=False):
             errors.append(f"유튜브 실패: {e}")
 
     if want_ig and instagram.enabled() and not state.get("instagram"):
-        _wait_for_ig(dry)
-        try:
-            mid, link = instagram.publish_reel(str(video), meta.get("ig_caption") or meta["title"])
-            state["instagram"] = {"id": mid, "url": link, "at": dt.datetime.now(KST).isoformat(timespec="seconds")}
-        except Exception as e:
-            errors.append(f"인스타 실패: {e}")
+        if not _wait_for_ig(dry):
+            notes.append(f"인스타는 {config.YT_PUBLISH_TIME} 공개에 맞춰 다음 예약 실행 때 올려요.")
+        else:
+            try:
+                mid, link = instagram.publish_reel(str(video), meta.get("ig_caption") or meta["title"])
+                state["instagram"] = {"id": mid, "url": link, "at": dt.datetime.now(KST).isoformat(timespec="seconds")}
+            except Exception as e:
+                errors.append(f"인스타 실패: {e}")
 
     config.STATE_DIR.mkdir(exist_ok=True)
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -177,8 +205,8 @@ def run(dry=False, force=False):
         lines.append(f"유튜브: {state['youtube']['url']} ({state['youtube'].get('status')})")
     if state.get("instagram"):
         lines.append(f"인스타: {state['instagram'].get('url') or state['instagram']['id']}")
-    lines += errors
-    if not done:
+    lines += errors + notes
+    if not done and errors:
         lines.append("→ 실패한 쪽은 다음 실행 때 다시 올려요.")
     if config.IG_UPLOAD and (note := _ig_token_note()):
         lines.append(note)
