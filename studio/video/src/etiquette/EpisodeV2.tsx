@@ -237,7 +237,7 @@ const QuizScene: React.FC = () => {
       {!thinking && (
         <>
           <div style={{ position: "absolute", top: 470 + off, left: 0, right: 0, textAlign: "center", transform: `scale(${0.6 + rev * 0.4})`, opacity: rev }}>
-            <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 210, lineHeight: 1, letterSpacing: -8, color: K.coral }}>{Math.round(num)}%</div>
+            <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 210, lineHeight: 1, letterSpacing: -8, color: K.coral }}>{Number.isInteger(qz.answer) ? Math.round(num) : num.toFixed(1)}%</div>
             <div style={{ marginTop: 14 }}>
               <span style={{ display: "inline-block", background: K.ink, color: K.white, borderRadius: 24, padding: "12px 26px", fontFamily: FONT, fontWeight: 900, fontSize: 40 }}>
                 ✅ {qz.label}
