@@ -8,6 +8,7 @@ import t7 from "./ep7v2-timing.json";
 import t12 from "./ep12v2-timing.json";
 import t26 from "./ep26v2-timing.json";
 import t29 from "./ep29v2-timing.json";
+import t30 from "./ep30v2-timing.json";
 
 const tm = (x: unknown) => x as Timing;
 
@@ -140,5 +141,21 @@ export const EPISODES_V2: V2Spec[] = [
       extra: { t: "모임 비용 부담 느꼈다", v: "93.0%" },
     },
     answer: { stamp: "줄여도 OK ✓", tip: "☕ 횟수 줄이고 가볍게 만나기", comments: ["다 간다", "골라 간다", "줄였다"] },
+  },
+  {
+    no: 30,
+    timing: tm(t30),
+    source: "머니투데이·GK인사이츠·대한상의 기업문화 설문, 2025.9 · 1,514명",
+    title: { l1: "주 52시간 7년,", l2: "야근 줄었을까?" },
+    prop: { kind: "sign", text: "⏰ 정시 퇴근" },
+    skit: { bubbleB: "라떼는 새벽까지 회식!", bubbleD: "요즘은 정시 퇴근이요", bMood: "smug", dMoodBefore: "worried" },
+    quiz: {
+      q: "'워라밸 문화가 / *잘 정착됐다*' / 직장인은 몇 %?",
+      answer: 48.8,
+      label: "그렇다 · 2025년",
+      viz: { kind: "bars", max: 70, hi: 0, labelW: 220, bars: [{ name: "그렇다", v: 48.8 }, { name: "아니다", v: 17.4 }] },
+      extra: { t: "2016년엔 '야근 탓 퇴근 못 지킴'", v: "69%" },
+    },
+    answer: { stamp: "정시 퇴근 OK ✓", tip: "🤝 정시 퇴근은 서로의 매너", comments: ["야근 많음", "가끔 야근", "칼퇴"] },
   },
 ];
