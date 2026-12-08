@@ -73,9 +73,9 @@ def _wait_for_ig(dry=False):
     return True
 
 
-# 예약 실행(17:07·17:37·18:17 KST)이 이 시간대 밖에서 시작되면 아무것도 안 올림.
+# 예약 실행(10:37·11:07·11:47 KST)이 이 시간대 밖에서 시작되면 아무것도 안 올림.
 # GitHub 예약 실행이 몇 시간씩 늦으면 자정을 넘겨 '다음 날 몫'을 새벽에 올려 버리기 때문.
-SCHEDULE_WINDOW_KST = (16, 20)   # 16:00 이상 20:00 미만
+SCHEDULE_WINDOW_KST = (10, 14)   # 10:00 이상 14:00 미만
 
 
 def _late_schedule():
