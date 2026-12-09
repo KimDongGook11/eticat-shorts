@@ -25,16 +25,41 @@ def _today():
     return dt.datetime.now(KST).date().isoformat()
 
 
+# 업로드 줄(lane): "main" = 매일 에티캣(11:30), "ai" = AI 꿀팁(meta "lane": "ai", 정한 날 저녁).
+# 두 줄은 서로 막지 않고 하루 한 편씩 따로 올라감.
+LANE = "main"
+
+
+def _lane(meta):
+    return meta.get("lane", "main")
+
+
+def _pub_time():
+    return config.AI_PUBLISH_TIME if LANE == "ai" else config.YT_PUBLISH_TIME
+
+
 def next_item():
+    """이 줄(LANE)에서 오늘 올릴 영상 하나.
+    - main: 폴더 이름 순서. "not_before"가 미래면 그 영상부터 기다림(뒤 영상도).
+    - ai: "publish_on"(날짜)이 오늘이거나 지난 것 중 가장 이른 것. 없으면 None(그날이 아님)."""
     if not config.QUEUE_DIR.exists():
         return None
+    items = []
     for d in sorted(p for p in config.QUEUE_DIR.iterdir() if p.is_dir()):
         if not (d / "video.mp4").exists() or not (d / "meta.json").exists():
             print(f"  건너뜀(파일 부족): {d.name}")
             continue
         meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+        if _lane(meta) == LANE:
+            items.append((d, meta))
+    today = _today()
+    if LANE == "ai":
+        due = sorted(((m.get("publish_on", "9999"), d, m) for d, m in items if m.get("publish_on", "9999") <= today),
+                     key=lambda x: x[0])
+        return (due[0][1], due[0][2]) if due else None
+    for d, meta in items:
         nb = meta.get("not_before")
-        if nb and nb > _today():
+        if nb and nb > today:
             print(f"  대기 중: {d.name} ({nb}부터)")
             return None   # 순서를 지키기 위해 뒤 영상도 기다림
         return d, meta
@@ -43,9 +68,9 @@ def next_item():
 
 def _publish_at():
     """오늘 YT_PUBLISH_TIME(KST)이 아직 안 지났으면 그 시각(UTC ISO), 지났으면 None(바로 공개)."""
-    if not config.YT_PUBLISH_TIME:
+    if not _pub_time():
         return None
-    h, m = map(int, config.YT_PUBLISH_TIME.split(":"))
+    h, m = map(int, _pub_time().split(":"))
     now = dt.datetime.now(KST)
     at = now.replace(hour=h, minute=m, second=0, microsecond=0)
     if at - now < dt.timedelta(minutes=3):
@@ -68,7 +93,7 @@ def _wait_for_ig(dry=False):
     if secs >= IG_MAX_WAIT:
         return False
     if secs > 0:
-        print(f"  인스타는 {config.YT_PUBLISH_TIME} 공개에 맞춰 {int(secs // 60)}분 기다렸다 올려요")
+        print(f"  인스타는 {_pub_time()} 공개에 맞춰 {int(secs // 60)}분 기다렸다 올려요")
         time.sleep(secs)
     return True
 
@@ -76,13 +101,15 @@ def _wait_for_ig(dry=False):
 # 예약 실행(10:37·11:07·11:47 KST)이 이 시간대 밖에서 시작되면 아무것도 안 올림.
 # GitHub 예약 실행이 몇 시간씩 늦으면 자정을 넘겨 '다음 날 몫'을 새벽에 올려 버리기 때문.
 SCHEDULE_WINDOW_KST = (10, 14)   # 10:00 이상 14:00 미만
+AI_SCHEDULE_WINDOW_KST = (16, 20)   # AI 꿀팁 줄(18:00 공개)
 
 
 def _late_schedule():
     if os.environ.get("GITHUB_EVENT_NAME") != "schedule":
         return False
     h = dt.datetime.now(KST).hour
-    return not (SCHEDULE_WINDOW_KST[0] <= h < SCHEDULE_WINDOW_KST[1])
+    lo, hi = AI_SCHEDULE_WINDOW_KST if LANE == "ai" else SCHEDULE_WINDOW_KST
+    return not (lo <= h < hi)
 
 
 IG_TOKEN_DAYS = 60
@@ -125,6 +152,8 @@ def _already_today():
             st = json.loads(f.read_text(encoding="utf-8"))
         except Exception:
             continue
+        if st.get("lane", "main") != LANE:
+            continue
         for k in ("youtube", "instagram"):
             if (st.get(k) or {}).get("at", "").startswith(today):
                 return f.stem
@@ -148,12 +177,14 @@ def run(dry=False, force=False):
     if not item:
         print("올릴 영상이 없어요 (대기열 비었거나 날짜 대기).")
         left = len([p for p in config.QUEUE_DIR.glob("*/video.mp4")]) if config.QUEUE_DIR.exists() else 0
-        if left == 0:
+        if left == 0 and LANE == "main":
             telegram.send(f"[{config.BRAND_NAME}] 업로드 대기열이 비었어요. 새 영상을 채워 주세요.")
         return 0
     d, meta = item
     state_path = config.STATE_DIR / f"{d.name}.json"
     state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {"item": d.name}
+    if LANE != "main":
+        state["lane"] = LANE
     video = d / "video.mp4"
     print(f"이번 영상: {d.name} — {meta['title']}")
     if dry:
@@ -166,6 +197,9 @@ def run(dry=False, force=False):
         errors.append("유튜브 연결 정보(Secrets) 없음 → 건너뜀")
     if want_ig and not instagram.enabled():
         errors.append("인스타 연결 정보(Secrets) 없음 → 건너뜀")
+
+    # 표지(유튜브 썸네일·릴스 커버)로 쓸 화면 시점. 0초 화면이 비어 있는 영상은 meta.json에 "cover_ms" 지정
+    instagram.COVER_MS = int(meta.get("cover_ms", 0))
 
     if want_yt and youtube.enabled() and not state.get("youtube"):
         try:
@@ -186,7 +220,7 @@ def run(dry=False, force=False):
 
     if want_ig and instagram.enabled() and not state.get("instagram"):
         if not _wait_for_ig(dry):
-            notes.append(f"인스타는 {config.YT_PUBLISH_TIME} 공개에 맞춰 다음 예약 실행 때 올려요.")
+            notes.append(f"인스타는 {_pub_time()} 공개에 맞춰 다음 예약 실행 때 올려요.")
         else:
             try:
                 mid, link = instagram.publish_reel(str(video), meta.get("ig_caption") or meta["title"])
@@ -215,4 +249,6 @@ def run(dry=False, force=False):
 
 
 if __name__ == "__main__":
+    if "--lane" in sys.argv:
+        LANE = sys.argv[sys.argv.index("--lane") + 1]
     sys.exit(run(dry="--dry-run" in sys.argv, force="--force" in sys.argv))

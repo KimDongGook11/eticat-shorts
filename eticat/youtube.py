@@ -110,9 +110,12 @@ def add_to_playlist(vid, title, tok=None):
                          headers=_h(tok), timeout=30)
         r.raise_for_status()
         pl = next((x["id"] for x in r.json().get("items", []) if x["snippet"]["title"].strip() == title.strip()), None)
-        if not pl:
-            print(f"  [유튜브] 재생목록 '{title}' 없음")
-            return None
+        if not pl:   # 없으면 공개 재생목록으로 새로 만듦
+            r = requests.post(f"{API}/playlists", params={"part": "snippet,status"}, headers=_h(tok), timeout=30, json={
+                "snippet": {"title": title.strip()}, "status": {"privacyStatus": "public"}})
+            r.raise_for_status()
+            pl = r.json()["id"]
+            print(f"  [유튜브] 재생목록 '{title}' 새로 만듦")
         r = requests.post(f"{API}/playlistItems", params={"part": "snippet"}, headers=_h(tok), timeout=30, json={
             "snippet": {"playlistId": pl, "resourceId": {"kind": "youtube#video", "videoId": vid}}})
         r.raise_for_status()

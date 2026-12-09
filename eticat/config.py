@@ -31,4 +31,5 @@ IG_UPLOAD = env("IG_UPLOAD", "true").lower() == "true"
 # 유튜브 카테고리: 22 = 인물/블로그, 24 = 엔터테인먼트, 27 = 교육
 YT_CATEGORY = env("YT_CATEGORY", "24")
 # 유튜브 공개 시각(한국시간). 이 시각 전에 올리면 예약 공개, 지났으면 바로 공개. 비우면 항상 바로 공개
-YT_PUBLISH_TIME = env("YT_PUBLISH_TIME", "11:30")   # 점심시간 직전 공개 (2026-12-09부터, 전에는 18:00)
+YT_PUBLISH_TIME = env("YT_PUBLISH_TIME", "11:30")
+AI_PUBLISH_TIME = env("AI_PUBLISH_TIME", "18:00")   # AI 꿀팁(별도 줄, 매주 정한 날 저녁) 공개 시각   # 점심시간 직전 공개 (2026-12-09부터, 전에는 18:00)

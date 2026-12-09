@@ -1,0 +1,68 @@
+name: AI 꿀팁 저녁 업로드 (유튜브 쇼츠 + 인스타 릴스)
+
+on:
+  schedule:
+    # meta "lane": "ai" + "publish_on" 날짜인 영상만, 그날 18:00 공개. 다른 날은 할 일 없이 바로 끝남.
+    # 에티캣 매일 업로드(11:30)와는 따로 돌아서 서로 밀리지 않음
+    - cron: "37 7 * * *"   # 16:37 KST
+    - cron: "7 8 * * *"    # 17:07 KST
+    - cron: "37 8 * * *"   # 17:37 KST (앞의 두 번이 다 빠졌을 때)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "무엇이 올라갈지 확인만 (true/false)"
+        default: "false"
+      force:
+        description: "오늘 이미 올렸어도 한 편 더 올리기 (true/false)"
+        default: "false"
+
+permissions:
+  contents: write   # 인스타 임시 공개 주소(Release) + 업로드 기록 저장
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # 예약 실행은 Variables에 AUTO_PUBLISH=true를 넣어야 시작 (연결 점검 끝난 뒤 켜기). 수동 실행은 언제든 가능
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PAUSED: ${{ vars.PAUSED }}
+      YT_UPLOAD: ${{ vars.YT_UPLOAD }}
+      IG_UPLOAD: ${{ vars.IG_UPLOAD }}
+      YT_CATEGORY: ${{ vars.YT_CATEGORY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main   # 앞 실행이 남긴 업로드 기록까지 받아서 하루 한 편 장치가 작동하도록
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: 프로그램 설치
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q -r requirements.txt
+      - name: 업로드
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then python -m eticat.publish --lane ai --dry-run
+          elif [ "${{ inputs.force }}" = "true" ]; then python -m eticat.publish --lane ai --force
+          else python -m eticat.publish --lane ai; fi
+      - name: 업로드 기록 저장
+        if: always()
+        run: |
+          git config user.name "eticat-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A queue state
+          git diff --cached --quiet || (git commit -m "AI 꿀팁 업로드 기록 $(TZ=Asia/Seoul date +%F)" && git pull --rebase -q origin main && git push)
