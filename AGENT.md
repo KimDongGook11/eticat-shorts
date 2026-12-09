@@ -28,7 +28,7 @@ cd <저장소>/studio && python3 -c "import numpy" || pip install numpy
 
 ## 3. 몇 편 만들지
 - `n = 7 - (queue 편수 + review 편수)`. 0 이하면 새로 만들지 않는다. 최대 7편.
-- 셀 때 meta.json에 `"lane": "ai"`가 있는 영상(AI 꿀팁, `ai01-…` 폴더)은 빼고 센다. AI 꿀팁은 이 지침의 제작 대상이 아니고, 매일 에티캣 업로드와 따로 저녁에 올라간다. 건드리지 말 것.
+- 셀 때 meta.json에 `"lane": "ai"`가 있는 영상(AI 꿀팁, `aiNN-…` 폴더)은 queue·review 모두에서 빼고 센다. AI 꿀팁은 매일 에티캣 업로드와 따로 수·일 저녁에 올라가고, 편수는 **5-2. AI 꿀팁**에서 따로 정한다.
 
 ## 4. 주제 고르기
 - `plan/topics.md`에서 ⬜를 위에서부터. 연속 3편 이상 회사 편 금지, 시즌(설 2~3주 전 18~20화, 4~5월 12~16화) 우선.
@@ -54,10 +54,26 @@ cd <저장소>/studio && python3 -c "import numpy" || pip install numpy
    - description과 ig_caption에 출처(기관·시기·표본) 필수.
 7. `plan/topics.md` 상태를 ✅로.
 
+## 5-2. AI 꿀팁 (매주 수·일 18:00, 2편)
+매주 월요일 제작 때 **이번 주 수요일·일요일** 분을 만든다(에티캣 편과 별개, 같은 세션에서 이어서).
+1. 할 날짜: 이번 주 수(월+2일)·일(월+6일). queue/·review/에 `"lane": "ai"`이고 `publish_on`이 그 날짜인 영상이 이미 있으면 그 날은 건너뛴다.
+   이미 지난 날짜나 이번 주 밖의 날짜로는 만들지 않는다.
+2. 주제: `plan/ai-topics.md`에서 ⬜를 위에서부터(사람이 적어 둔 순서 우선). 비어 있으면 최근 2주 국내에서 화제인 AI 도구·기능을 WebSearch로 골라 쓰고, 고른 이유를 log에 남긴다.
+   - **사실 확인 필수**: 기능·요금·한국 사용 가능 여부·출시 시기를 보도나 공식 안내로 확인. 확인 못 한 건 대본에서 빼거나 "바뀔 수 있어요"로 표시. 논란·주의점이 있으면 1줄 넣는다.
+   - 특정 회사 홍보처럼 보이지 않게 "이럴 땐 / 시작하는 법 / 주의할 점" 정보 위주로. 로고·실제 화면 캡처는 쓰지 않고 연출용 예시 화면으로 만든다.
+3. 제작: `studio-ai/ep02-pickle/`를 그대로 따라 한다(README의 1~7단계). 새 폴더 `studio-ai/epNN-영문짧은이름/`, 번호 NN = 기존 AI 꿀팁 최대 번호 + 1(state/·queue/·review/·studio-ai/의 `ai`/`ep` 번호 중 최대).
+   - 틀(색·HUD·자막·전환·엔딩)은 승인된 디자인 그대로. HUD 번호 `AI 꿀팁 #NN`, `<title>`만 바꾸고 10장면 내용을 새로 짠다. 대본 10줄, 40~55초.
+   - 목소리: Typecast 서현(tc_69f2e455ea79fd197aa0476f), ssfm-v31, toneup, 속도 1.15.
+   - 검사: `scripts/probe.js`로 콘솔 오류 0 확인 + 장면마다 스틸을 뽑아 글자 겹침·잘림·흰 바탕 흰 글씨를 눈으로 확인하고 고친다. 0초가 비면 `cover_ms`로 표지 시점 지정.
+   - 렌더 결과(`renders/`)·`*_built.html`은 커밋하지 않는다(.gitignore).
+4. `review/aiNN-한글짧은제목/`에 `video.mp4` + `meta.json`: `"lane": "ai"`, `"publish_on": "YYYY-MM-DD"`, `"playlist": "에티캣 · AI 꿀팁"`, 필요하면 `"cover_ms"`.
+   title은 `… 쓰는 법 + 이모지 + #에티캣`, description·ig_caption에 참고 출처와 "※ 화면 속 … 연출용 예시" 및 바뀔 수 있는 점을 적는다.
+5. `plan/ai-topics.md` 상태를 ✅로(날짜 함께). 텔레그램 승인은 "승인 AI3"처럼 번호로 고를 수 있다.
+
 ## 6. 마무리
-- `review/note.txt`에 텔레그램으로 갈 요약(5줄 이내): 지난주 결과 한 줄, 이번에 바꾼 점, 새로 만든 편 목록.
+- (5-2. AI 꿀팁까지 끝낸 뒤) `review/note.txt`에 텔레그램으로 갈 요약(6줄 이내): 지난주 결과 한 줄, 이번에 바꾼 점, 새로 만든 에티캣 편 목록, AI 꿀팁 편(수·일 날짜와 제목).
 - 커밋·푸시(main). `review/**`가 바뀌면 GitHub Actions가 영상을 텔레그램으로 보낸다.
-- 커밋에는 `studio/` 코드 변경, `review/`, `plan/`을 함께 넣는다. `studio/video/out`, `node_modules`, 음성 원본은 넣지 않는다(.gitignore).
+- 커밋에는 `studio/`·`studio-ai/` 변경, `review/`, `plan/`을 함께 넣는다. `studio/video/out`, `node_modules`, 음성 원본은 넣지 않는다(.gitignore).
 
 ## 하지 말 것
 - queue/에 직접 넣기, 업로드 실행, GitHub Secrets·Variables 변경.
