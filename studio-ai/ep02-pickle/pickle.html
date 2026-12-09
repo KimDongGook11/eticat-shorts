@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>에티캣 — 피클편</title>
+<style>
+  @font-face { font-family: "Pretendard"; font-weight: 400; src: url(assets/fonts/Pretendard-Regular.woff2) format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 500; src: url(assets/fonts/Pretendard-Medium.woff2) format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 600; src: url(assets/fonts/Pretendard-SemiBold.woff2) format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 700; src: url(assets/fonts/Pretendard-Bold.woff2) format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 800; src: url(assets/fonts/Pretendard-ExtraBold.woff2) format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 900; src: url(assets/fonts/Pretendard-Black.woff2) format("woff2"); }
+  :root { --blue:#2F6BFF; --shadow:#1C2A8C; --cyan:#4F46FF; --ice:#5A6190; --navy:#F5F7FF; --panel:#FFFFFF; --white:#0E1330; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--navy); }
+  body { font-family: "Pretendard", sans-serif; color: var(--white); word-break: keep-all; }
+  #stage { position: absolute; inset: 0; overflow: hidden; background: var(--navy); }
+  .abs { position: absolute; }
+
+  /* ---------- background ---------- */
+  #glowA { left: -260px; top: 420px; width: 950px; height: 950px; border-radius: 50%; background: radial-gradient(circle, rgba(47,107,255,.30), rgba(47,107,255,0) 65%); }
+  #glowB { right: -300px; top: 1050px; width: 1000px; height: 1000px; border-radius: 50%; background: radial-gradient(circle, rgba(79,70,255,.16), rgba(79,70,255,0) 65%); }
+  #grid { left: -120px; top: -120px; width: 1320px; height: 2160px;
+    background-image: linear-gradient(rgba(79,70,255,.07) 2px, transparent 2px), linear-gradient(90deg, rgba(79,70,255,.07) 2px, transparent 2px);
+    background-size: 120px 120px; }
+  #vignette { inset: 0; background: radial-gradient(ellipse at 50% 47%, rgba(245,247,255,0) 45%, rgba(245,247,255,.88) 100%); }
+
+  /* ---------- HUD (y 290) ---------- */
+  #hud { left: 70px; top: 290px; width: 940px; height: 56px; }
+  #pill { left: 0; top: 0; height: 56px; padding: 0 26px; border-radius: 28px; background: var(--blue); color: var(--navy);
+    font-weight: 800; font-size: 30px; line-height: 56px; letter-spacing: -.5px; white-space: nowrap; }
+  #brand { right: 0; top: 0; height: 56px; line-height: 56px; font-weight: 700; font-size: 28px; color: var(--ice); letter-spacing: -.3px; }
+  #brand b { color: var(--white); font-weight: 900; }
+  #prog { left: 70px; top: 360px; width: 940px; height: 8px; display: flex; gap: 10px; }
+  .seg { flex: 1; height: 8px; border-radius: 4px; background: rgba(14,19,48,.16); overflow: hidden; }
+  .seg i { display: block; height: 100%; background: var(--cyan); transform-origin: left center; transform: scaleX(0); box-shadow: 0 0 12px var(--cyan); }
+
+  /* ---------- scene frame ---------- */
+  .scene { position: absolute; left: 0; top: 0; width: 1080px; height: 1400px; visibility: hidden; }
+  .label { left: 70px; top: 430px; font-size: 28px; font-weight: 700; letter-spacing: 3px; color: var(--cyan); white-space: nowrap; }
+  .label .sq { display: inline-block; width: 12px; height: 12px; background: var(--cyan); margin-right: 14px; vertical-align: 4px; }
+  .label .k { color: var(--white); }
+  .tline { left: 70px; height: 100px; overflow: hidden; white-space: nowrap; }
+  .tline span.in { display: inline-block; font-size: 80px; font-weight: 800; line-height: 100px; letter-spacing: -2px; }
+  .t1 { top: 474px; } .t2 { top: 576px; }
+  .hl { position: relative; display: inline-block; color: var(--navy); padding: 0 16px; margin: 0 4px; }
+  .hl .bx { position: absolute; left: 0; top: 10px; bottom: 6px; width: 100%; background: var(--cyan); transform-origin: left center; z-index: -1; box-shadow: 0 0 28px rgba(79,70,255,.45); }
+  .hl .tx { position: relative; }
+  .card { left: 70px; top: 730px; width: 940px; height: 640px; border-radius: 28px;
+    background: linear-gradient(160deg, rgba(255,255,255,.93), rgba(245,247,255,.9)); border: 2px solid rgba(14,19,48,.14);
+    box-shadow: 0 30px 80px rgba(0,0,0,.45), inset 0 1px 0 rgba(14,19,48,.12); overflow: hidden; }
+  .corner { width: 70px; height: 70px; }
+  .corner.tl { left: 52px; top: 712px; border-left: 6px solid var(--ice); border-top: 6px solid var(--ice); border-radius: 6px 0 0 0; box-shadow: -4px -4px 18px rgba(14,19,48,.35); }
+  .corner.br { left: 958px; top: 1318px; border-right: 6px solid var(--cyan); border-bottom: 6px solid var(--cyan); border-radius: 0 0 6px 0; box-shadow: 4px 4px 18px rgba(79,70,255,.4); }
+
+  /* ---------- shared UI bits ---------- */
+  .chip { height: 44px; line-height: 44px; padding: 0 18px; border-radius: 22px; font-size: 24px; font-weight: 700; white-space: nowrap; }
+  .win { border-radius: 8px; background: rgba(14,19,48,.10); border: 1.5px solid rgba(14,19,48,.25); }
+  .win .bar { height: 18px; border-bottom: 1.5px solid rgba(14,19,48,.18); }
+  .ln { height: 10px; border-radius: 5px; background: rgba(14,19,48,.28); margin: 10px 12px 0; }
+  .glass { border-radius: 18px; background: rgba(255,255,255,.95); border: 1.5px solid rgba(14,19,48,.2); }
+  .row { height: 60px; border-radius: 14px; background: rgba(47,107,255,.10); border: 1.5px solid rgba(79,70,255,.25); font-size: 26px; font-weight: 600; line-height: 57px; padding-left: 64px; white-space: nowrap; }
+  .ck { position: absolute; left: 16px; top: 12px; width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid var(--cyan); color: var(--navy); font-size: 22px; font-weight: 900; line-height: 30px; text-align: center; }
+  .cursor { width: 44px; height: 56px; z-index: 5; filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
+  .rip { width: 80px; height: 80px; border-radius: 50%; border: 4px solid var(--cyan); opacity: 0; z-index: 4; }
+  .head { font-size: 20px; font-weight: 800; letter-spacing: 4px; color: var(--cyan); white-space: nowrap; }
+  .bubble { padding: 0 26px; height: 64px; line-height: 64px; border-radius: 32px; font-size: 27px; font-weight: 600; white-space: nowrap; }
+
+  /* s1 */
+  #lap { left: 150px; top: 150px; width: 440px; height: 330px; }
+  #lapScreen { left: 0; top: 0; width: 440px; height: 280px; border-radius: 18px; background: #121420; border: 10px solid #262A3A; overflow: hidden; }
+  #lapInner { inset: 0; background: linear-gradient(180deg, #1A1D2E, #151826); }
+  #lapBase { left: -30px; top: 280px; width: 500px; height: 26px; border-radius: 4px 4px 18px 18px; background: linear-gradient(#30354A, #22263A); }
+  #lapLine { left: 10px; top: 128px; width: 400px; height: 4px; background: var(--ice); box-shadow: 0 0 18px var(--ice); opacity: 0; }
+  #offTag { left: 180px; top: 112px; background: rgba(14,19,48,.12); color: var(--ice); border: 1.5px solid rgba(14,19,48,.3); }
+  #powerBtn { left: 46px; top: 520px; width: 76px; height: 76px; border-radius: 50%; border: 3px solid rgba(14,19,48,.5); color: var(--ice); font-size: 40px; font-weight: 700; text-align: center; line-height: 70px; background: rgba(255,255,255,.9); }
+  #s1rip { left: 44px; top: 518px; }
+  .orb { width: 120px; height: 120px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 34%, #ffffff 0%, var(--ice) 18%, var(--cyan) 42%, var(--blue) 72%, var(--shadow) 100%);
+    box-shadow: 0 0 40px rgba(79,70,255,.7), 0 0 110px rgba(47,107,255,.5); }
+  #orb1 { left: 700px; top: 150px; }
+  #orbRing { left: 680px; top: 130px; width: 160px; height: 160px; border-radius: 50%; border: 2px dashed rgba(14,19,48,.6); }
+  #working { left: 650px; top: 292px; background: var(--cyan); color: var(--navy); }
+  #clock { left: 668px; top: 60px; font-size: 26px; font-weight: 700; color: var(--ice); letter-spacing: 1px; white-space: nowrap; }
+  .task { left: 560px; width: 340px; height: 56px; border-radius: 14px; background: rgba(47,107,255,.12); border: 1.5px solid rgba(79,70,255,.28); font-size: 25px; font-weight: 600; line-height: 53px; padding-left: 62px; white-space: nowrap; }
+  .task .ck { left: 14px; top: 11px; width: 32px; height: 32px; line-height: 28px; }
+
+  /* s2 */
+  #cloudSvg { left: 40px; top: 70px; }
+  #mon { left: 130px; top: 220px; width: 330px; height: 210px; border-radius: 12px; border: 6px solid #30354A; background: #151826; overflow: hidden; }
+  #url { left: 14px; top: 12px; width: 290px; height: 30px; border-radius: 15px; background: rgba(14,19,48,.12); font-size: 17px; line-height: 30px; padding-left: 14px; color: var(--ice); white-space: nowrap; overflow: hidden; }
+  #ring { left: 640px; top: 60px; }
+  #ringTxt { left: 640px; top: 60px; width: 220px; height: 220px; text-align: center; padding-top: 62px; }
+  #ringTxt b { display: block; font-size: 64px; font-weight: 900; line-height: 70px; }
+  #ringTxt span { font-size: 22px; font-weight: 700; letter-spacing: 3px; color: var(--cyan); }
+  #actHead { left: 560px; top: 320px; }
+  .act { left: 560px; width: 340px; height: 52px; border-radius: 12px; background: rgba(255,255,255,.95); border: 1.5px solid rgba(14,19,48,.18); font-size: 23px; font-weight: 600; line-height: 49px; padding-left: 56px; white-space: nowrap; }
+  .spin { position: absolute; left: 16px; top: 13px; width: 24px; height: 24px; border-radius: 50%; border: 3px solid rgba(14,19,48,.35); border-top-color: var(--cyan); }
+  .ok { position: absolute; left: 14px; top: 11px; width: 28px; height: 28px; border-radius: 50%; background: var(--cyan); color: var(--navy); font-size: 20px; font-weight: 900; line-height: 28px; text-align: center; }
+  #aiBadge { left: 220px; top: 480px; background: var(--white); color: var(--navy); font-size: 28px; height: 52px; line-height: 52px; padding: 0 24px; border-radius: 26px; }
+
+  /* s3 */
+  .plan { top: 150px; width: 250px; height: 150px; border-radius: 22px; border: 2px solid rgba(14,19,48,.22); background: rgba(255,255,255,.9); text-align: center; }
+  .plan b { display: block; margin-top: 26px; font-size: 48px; font-weight: 900; letter-spacing: -1px; }
+  .plan span { font-size: 22px; font-weight: 600; color: var(--ice); }
+  #planPlus { border: 3px solid var(--cyan); background: linear-gradient(160deg, rgba(47,107,255,.35), rgba(255,255,255,.95)); box-shadow: 0 0 50px rgba(79,70,255,.35); }
+  #planPlus b { color: var(--cyan); }
+  #newTag { left: 630px; top: 126px; background: var(--white); color: var(--navy); font-weight: 900; }
+  #dateRow { left: 70px; top: 380px; width: 800px; font-size: 34px; font-weight: 700; white-space: nowrap; }
+  .k { color: var(--cyan); }
+  .caret { display: inline-block; width: 4px; height: 38px; background: var(--cyan); vertical-align: -6px; margin-left: 4px; }
+  .stamp { border: 6px solid var(--cyan); border-radius: 16px; color: var(--cyan); font-weight: 900; text-align: center; letter-spacing: 2px; transform-origin: center; }
+  #openStamp { left: 560px; top: 460px; width: 300px; height: 104px; font-size: 56px; line-height: 92px; }
+
+  /* s4 inbox -> briefing */
+  #s4time { left: 40px; top: 36px; }
+  .mail { left: 40px; width: 400px; height: 64px; border-radius: 14px; background: rgba(14,19,48,.07); border: 1.5px solid rgba(14,19,48,.18); }
+  .mail .tag { position: absolute; left: 14px; top: 14px; height: 34px; line-height: 34px; padding: 0 12px; border-radius: 10px; font-size: 20px; font-weight: 800; }
+  .mail .l1 { position: absolute; left: 96px; top: 16px; height: 12px; border-radius: 6px; background: rgba(14,19,48,.4); }
+  .mail .l2 { position: absolute; left: 96px; top: 38px; height: 10px; border-radius: 5px; background: rgba(14,19,48,.2); }
+  #brief { left: 480px; top: 110px; width: 420px; height: 470px; border-radius: 22px; border: 3px solid var(--cyan); background: linear-gradient(170deg, rgba(47,107,255,.25), rgba(255,255,255,.97)); box-shadow: 0 0 60px rgba(79,70,255,.25); }
+  #brief .bt { position: absolute; left: 30px; top: 28px; font-size: 34px; font-weight: 900; }
+  #brief .bs { position: absolute; left: 30px; top: 78px; font-size: 20px; font-weight: 700; letter-spacing: 3px; color: var(--cyan); }
+  .bl { position: absolute; left: 30px; width: 360px; font-size: 26px; font-weight: 600; line-height: 36px; white-space: nowrap; }
+  .bl::before { content: ""; display: inline-block; width: 10px; height: 10px; background: var(--cyan); margin-right: 14px; vertical-align: 5px; }
+  #arrow4 { left: 432px; top: 318px; font-size: 54px; font-weight: 900; color: var(--cyan); }
+
+  /* s5 channels */
+  .chan { top: 40px; width: 270px; height: 150px; border-radius: 22px; background: rgba(255,255,255,.95); border: 2px solid rgba(14,19,48,.22); text-align: center; }
+  .chan .ic { display: block; margin: 22px auto 0; width: 62px; height: 62px; border-radius: 16px; background: var(--blue); color: var(--navy); font-size: 38px; font-weight: 900; line-height: 62px; }
+  .chan b { display: block; margin-top: 10px; font-size: 30px; font-weight: 800; }
+  #chat5 { left: 40px; top: 220px; width: 860px; height: 380px; }
+  #b5u { right: 0; top: 30px; background: var(--blue); color: var(--navy); }
+  #b5d { left: 0; top: 130px; background: rgba(14,19,48,.12); border: 1.5px solid rgba(14,19,48,.3); }
+  #wave5 { left: 0; top: 250px; width: 860px; height: 100px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  #wave5 i { display: block; width: 12px; border-radius: 6px; background: var(--cyan); }
+
+  /* s6 activity */
+  #actPanel { left: 40px; top: 40px; width: 860px; height: 560px; }
+  .arow { left: 30px; width: 800px; height: 120px; border-radius: 18px; background: rgba(47,107,255,.08); border: 1.5px solid rgba(79,70,255,.22); }
+  .arow .nm { position: absolute; left: 28px; top: 20px; font-size: 28px; font-weight: 700; white-space: nowrap; }
+  .arow .pct { position: absolute; right: 190px; top: 22px; font-size: 24px; font-weight: 800; color: var(--cyan); }
+  .arow .trk { position: absolute; left: 28px; top: 74px; width: 570px; height: 14px; border-radius: 7px; background: rgba(14,19,48,.15); overflow: hidden; }
+  .arow .trk i { display: block; height: 100%; width: 100%; background: var(--cyan); transform-origin: left center; }
+  .arow .stop { position: absolute; right: 24px; top: 30px; width: 140px; height: 58px; border-radius: 14px; border: 2px solid rgba(14,19,48,.45); font-size: 24px; font-weight: 800; text-align: center; line-height: 54px; color: var(--ice); }
+
+  /* s7 setup */
+  #brow { left: 40px; top: 40px; width: 560px; height: 560px; border-radius: 18px; background: #151826; border: 2px solid rgba(14,19,48,.25); overflow: hidden; }
+  #brow .tb { position: absolute; left: 0; top: 0; width: 100%; height: 56px; background: rgba(14,19,48,.08); border-bottom: 1.5px solid rgba(14,19,48,.18); }
+  #brow .tb i { position: absolute; top: 20px; width: 16px; height: 16px; border-radius: 50%; background: rgba(14,19,48,.35); }
+  #crumb { left: 24px; top: 80px; font-size: 30px; font-weight: 800; white-space: nowrap; }
+  #nameLab { left: 24px; top: 160px; font-size: 22px; font-weight: 700; color: var(--ice); letter-spacing: 2px; }
+  #nameBox { left: 24px; top: 196px; width: 510px; height: 72px; border-radius: 14px; border: 2px solid rgba(79,70,255,.5); background: rgba(245,247,255,.7); font-size: 32px; font-weight: 800; line-height: 68px; padding-left: 22px; }
+  #lookLab { left: 24px; top: 296px; font-size: 22px; font-weight: 700; color: var(--ice); letter-spacing: 2px; }
+  .sw { top: 336px; width: 96px; height: 96px; border-radius: 50%; }
+  #swSel { top: 326px; width: 116px; height: 116px; border-radius: 50%; border: 4px solid var(--white); }
+  #makeBtn { left: 24px; top: 470px; width: 510px; height: 66px; border-radius: 16px; background: var(--cyan); color: var(--navy); font-size: 30px; font-weight: 900; text-align: center; line-height: 66px; }
+  #phone { left: 640px; top: 60px; width: 260px; height: 520px; border-radius: 40px; border: 6px solid #30354A; background: #151826; overflow: hidden; }
+  #phone .nt { position: absolute; left: 90px; top: 12px; width: 68px; height: 14px; border-radius: 7px; background: #30354A; }
+  #pb1 { left: 16px; top: 120px; padding: 0 16px; height: 52px; line-height: 52px; border-radius: 26px; font-size: 21px; background: rgba(14,19,48,.14); font-weight: 600; white-space: nowrap; }
+  #pb2 { right: 16px; top: 196px; padding: 0 16px; height: 52px; line-height: 52px; border-radius: 26px; font-size: 21px; background: var(--blue); color: var(--navy); font-weight: 700; white-space: nowrap; }
+  #phTag { left: 640px; top: 540px; background: var(--white); color: var(--navy); }
+
+  /* s8 rules */
+  #rulesHead { left: 60px; top: 50px; }
+  .rule { left: 50px; width: 840px; height: 140px; border-radius: 22px; background: rgba(255,255,255,.95); border: 2px solid rgba(14,19,48,.2); }
+  .rule .ic { position: absolute; left: 30px; top: 32px; width: 76px; height: 76px; border-radius: 18px; background: rgba(14,19,48,.12); font-size: 40px; font-weight: 900; color: var(--ice); text-align: center; line-height: 76px; }
+  .rule .nm { position: absolute; left: 136px; top: 40px; font-size: 50px; font-weight: 900; }
+  .rule .st { position: absolute; right: 30px; top: 36px; height: 68px; line-height: 68px; padding: 0 30px; border-radius: 34px; font-size: 34px; font-weight: 900; white-space: nowrap; }
+
+  /* s9 */
+  .warn { left: 40px; width: 860px; height: 250px; border-radius: 22px; background: rgba(255,255,255,.95); border: 2px solid rgba(14,19,48,.22); }
+  .warn .ic { position: absolute; left: 34px; top: 40px; width: 90px; height: 90px; border-radius: 22px; background: var(--blue); color: var(--navy); font-size: 50px; font-weight: 900; text-align: center; line-height: 90px; }
+  .warn .t { position: absolute; left: 156px; top: 40px; font-size: 26px; font-weight: 700; color: var(--ice); letter-spacing: 2px; }
+  .warn .m { position: absolute; left: 156px; top: 80px; font-size: 52px; font-weight: 900; white-space: nowrap; }
+  .warn .s { position: absolute; left: 156px; top: 160px; font-size: 26px; font-weight: 600; color: rgba(252,252,252,.75); white-space: nowrap; }
+  #apBtn { right: 34px; top: 150px; width: 170px; height: 64px; border-radius: 16px; background: var(--cyan); color: var(--navy); font-size: 28px; font-weight: 900; text-align: center; line-height: 64px; }
+  #chkStamp { left: 640px; top: 470px; width: 230px; height: 90px; font-size: 44px; line-height: 78px; }
+
+  /* s10 */
+  .todo { left: 40px; width: 860px; height: 150px; border-radius: 22px; background: rgba(255,255,255,.95); border: 2px solid rgba(14,19,48,.22); }
+  .todo .bx { position: absolute; left: 34px; top: 41px; width: 68px; height: 68px; border-radius: 16px; border: 4px solid var(--cyan); color: var(--navy); font-size: 46px; font-weight: 900; text-align: center; line-height: 60px; }
+  .todo .n { position: absolute; left: 132px; top: 24px; font-size: 22px; font-weight: 800; letter-spacing: 3px; color: var(--cyan); }
+  .todo .m { position: absolute; left: 132px; top: 56px; font-size: 44px; font-weight: 800; white-space: nowrap; }
+
+  /* ---------- captions (y 1410) ---------- */
+  #cap { left: 0; top: 1410px; width: 1080px; height: 110px; text-align: center; }
+  #capRow { position: relative; display: inline-block; height: 110px; white-space: nowrap; }
+  #capBox { left: 0; top: 10px; height: 92px; border-radius: 16px; background: var(--blue); box-shadow: 0 6px 24px rgba(47,107,255,.45); }
+  .cw { position: relative; display: inline-block; font-size: 76px; font-weight: 800; line-height: 110px; padding: 0 16px; letter-spacing: -1.5px; text-shadow: 0 4px 12px rgba(245,247,255,.6); }
+  .cw.on { color: var(--navy); text-shadow: none; }
+
+  /* ---------- ending ---------- */
+  #end { inset: 0; visibility: hidden; }
+  #endBox { left: 440px; top: 520px; width: 200px; height: 200px; }
+  #endTitle { left: 0; top: 760px; width: 1080px; text-align: center; }
+  #endTitle .s { display: block; font-size: 40px; font-weight: 800; color: var(--ice); letter-spacing: 6px; }
+  #endTitle .b { display: block; margin-top: 12px; font-size: 104px; font-weight: 900; letter-spacing: -3px; line-height: 116px; }
+  #endTitle .b .c { color: var(--cyan); }
+  #search { left: 110px; top: 1060px; width: 860px; height: 110px; border-radius: 55px; background: var(--white); box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  #search .q { position: absolute; left: 44px; top: 0; height: 110px; line-height: 110px; font-size: 44px; font-weight: 700; color: var(--navy); white-space: nowrap; }
+  #search .q .caret { background: var(--blue); height: 48px; vertical-align: -8px; }
+  #search .go { position: absolute; right: 10px; top: 10px; width: 150px; height: 90px; border-radius: 45px; background: var(--blue); }
+  #search .go i { position: absolute; left: 52px; top: 22px; width: 36px; height: 36px; border-radius: 50%; border: 6px solid var(--navy); }
+  #search .go i::after { content: ""; position: absolute; left: 28px; top: 30px; width: 18px; height: 6px; background: var(--navy); transform: rotate(45deg); border-radius: 3px; }
+  #endRip { left: 812px; top: 1075px; }
+  #endCur { left: 900px; top: 1160px; }
+  #tagline { left: 0; top: 1230px; width: 1080px; text-align: center; font-size: 40px; font-weight: 800; }
+  #tagline span { display: inline-block; padding: 14px 30px; border-radius: 18px; background: rgba(47,107,255,.18); border: 2px solid rgba(79,70,255,.45); }
+
+  .slice { left: 0; width: 1080px; mix-blend-mode: screen; opacity: 0; }
+  #flash { inset: 0; background: var(--white); opacity: 0; }
+
+  /* ===== theme D_electric: 일렉트릭 블루 ===== */
+  #glowA { background: radial-gradient(circle, rgba(79,70,255,.30), transparent 65%); }
+  #glowB { background: radial-gradient(circle, rgba(0,200,255,.28), transparent 65%); }
+  #pill { background: rgba(14,19,48,.08); color: #0E1330; border: 1.5px solid rgba(90,97,144,.35); padding: 0 26px 0 14px; font-weight: 800; letter-spacing: 0; backdrop-filter: blur(8px); }
+  #pill .logo { display: inline-block; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(90deg,#2F6BFF,#7A3DFF); margin-right: 12px; vertical-align: -6px; box-shadow: 0 0 18px rgba(79,70,255,.30); }
+  #brand { color: rgba(14,19,48,.6); font-weight: 700; } #brand b { color: #4F46FF; }
+  .seg i { background: linear-gradient(90deg,#2F6BFF,#7A3DFF); }
+  .label, .tline { left: 70px; width: 940px; text-align: center; }
+  .label .sq { border-radius: 50%; background: linear-gradient(90deg,#2F6BFF,#7A3DFF); }
+  .tline span.in { font-weight: 900; }
+  .hl { color: #F5F7FF; }
+  .hl .bx { background: linear-gradient(90deg,#2F6BFF,#7A3DFF); border-radius: 12px; box-shadow: 0 0 40px rgba(79,70,255,.30); }
+  .card { background: linear-gradient(160deg, rgba(255,255,255,.82), rgba(245,247,255,.78)); border: 1.5px solid rgba(90,97,144,.22);
+          box-shadow: 0 30px 90px rgba(0,0,0,.5), 0 0 0 1px rgba(79,70,255,.08), inset 0 1px 0 rgba(255,255,255,.08); backdrop-filter: blur(14px); }
+  .corner { display: none; }
+  #capBox { background: linear-gradient(90deg,#2F6BFF,#7A3DFF); box-shadow: 0 8px 30px rgba(79,70,255,.30); border-radius: 18px; }
+  .cw.on { color: #F5F7FF; }
+  #endBox { display: none; } #endTitle { top: 640px; } #endTitle .b { font-size: 140px; }
+  #endTitle .b .c { background: linear-gradient(90deg,#2F6BFF,#7A3DFF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #search { background: rgba(255,255,255,.95); border: 2px solid rgba(79,70,255,.5); }
+  #search .q { color: #0E1330; } #search .go { background: linear-gradient(90deg,#2F6BFF,#7A3DFF); }
+  #tagline span { background: rgba(79,70,255,.12); border-color: rgba(79,70,255,.45); }
+
+  /* light variant */
+  #grid { background-image: radial-gradient(rgba(79,70,255,.22) 2px, transparent 2.5px); background-size: 44px 44px; }
+  #glowA { width: 1100px; height: 1100px; left: -380px; top: 300px; }
+  #glowB { width: 1100px; height: 1100px; right: -380px; top: 900px; }
+  #vignette { background: radial-gradient(ellipse at 50% 45%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 60%); }
+  #pill { background: #FFFFFF; border: 1.5px solid rgba(14,19,48,.10); box-shadow: 0 6px 20px rgba(79,70,255,.18); color: #0E1330; }
+  #brand { color: rgba(14,19,48,.55); }
+  .seg { background: rgba(14,19,48,.08); }
+  .hl { color: #FFFFFF; } .hl .bx { box-shadow: 0 10px 30px rgba(79,70,255,.30); }
+  .label { color: #4F46FF; }
+  .card { background: rgba(255,255,255,.92); border: 1.5px solid rgba(14,19,48,.07); box-shadow: 0 30px 80px rgba(79,70,255,.180), 0 2px 0 rgba(255,255,255,.9) inset; backdrop-filter: none; }
+  .chan, .warn, .todo, .rule, .plan, .arow, .row, .task, .act, .mail, .glass { background: #FFFFFF !important; border-color: rgba(14,19,48,.10) !important; box-shadow: 0 6px 18px rgba(14,19,48,.06); }
+  .cw { text-shadow: none; } .cw.on { color: #FFFFFF; }
+  #capBox { box-shadow: 0 10px 30px rgba(79,70,255,.30); }
+  .stamp { background: rgba(255,255,255,.9); }
+  #search { background: #FFFFFF; border: 2px solid rgba(79,70,255,.35); box-shadow: 0 20px 60px rgba(79,70,255,.30); }
+  #tagline span { background: #FFFFFF; color: #0E1330; border-color: rgba(79,70,255,.35); }
+  #endTitle .s { color: rgba(14,19,48,.6); }
+  .orb { background: radial-gradient(circle at 36% 32%, #FFFFFF 0%, #FFFFFF 10%, #2F6BFF 55%, #1C2A8C 100%) !important; box-shadow: 0 0 40px rgba(79,70,255,.30), 0 0 100px rgba(0,200,255,.28); }
+  .orb::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(90deg,#2F6BFF,#7A3DFF); opacity: .55; mix-blend-mode: screen; }
+
+  /* ===== 에티캣 logo ===== */
+  #pill { display: flex; align-items: center; gap: 10px; padding: 0 24px 0 12px; font-size: 30px; font-weight: 900; letter-spacing: -0.5px; }
+  #pill .catlogo { flex: none; }
+  #pill .wm { background: linear-gradient(90deg,#2F6BFF,#7A3DFF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #endLogo { left: 430px; top: 430px; width: 220px; height: 220px; filter: drop-shadow(0 20px 40px rgba(79,70,255,.35)); }
+  #endTitle { top: 690px !important; }
+  #flash { background: #FFFFFF !important; }
+  /* ===== 피클편 (ep02) ===== */
+  .pk-phone { width: 300px; height: 540px; border-radius: 42px; border: 6px solid #30354A; background: #151826; overflow: hidden; }
+  .pk-phone .nt { position: absolute; left: 110px; top: 12px; width: 68px; height: 14px; border-radius: 7px; background: #30354A; }
+  .pk-ava { width: 88px; height: 88px; border-radius: 50%; background: linear-gradient(135deg,#2F6BFF,#7A3DFF); color: #fff; font-size: 46px; text-align: center; line-height: 88px; }
+  .pk-pn { left: 0; top: 200px; width: 288px; text-align: center; color: #fff; font-size: 34px; font-weight: 800; }
+  .pk-ps { left: 0; top: 252px; width: 288px; text-align: center; color: rgba(255,255,255,.65); font-size: 24px; font-weight: 600; }
+  .pk-end { left: 114px; top: 430px; width: 60px; height: 60px; border-radius: 50%; background: #E5484D; color: #E5484D; font-size: 0; }
+  .pk-wave { height: 90px; display: flex; align-items: center; justify-content: center; gap: 9px; }
+  .pk-wave i { display: block; width: 11px; border-radius: 6px; background: linear-gradient(180deg,#2F6BFF,#7A3DFF); }
+  .pk-me { background: linear-gradient(90deg,#2F6BFF,#7A3DFF); color: #fff; }
+  .pk-ai { background: rgba(14,19,48,.07); border: 1.5px solid rgba(14,19,48,.14); }
+  .pk-done { background: #FFFFFF; border: 3px solid var(--cyan); color: var(--white); font-weight: 800; font-size: 32px; height: 76px; line-height: 70px; box-shadow: 0 10px 30px rgba(79,70,255,.25); }
+  #s6 .mail { width: 380px; height: 86px; }
+  #s6 .mail .tag { top: 24px; }
+  .pk-mt { position: absolute; left: 100px; top: 0; line-height: 86px; font-size: 28px; font-weight: 700; white-space: nowrap; }
+  #s6 #arrow4 { left: 432px; top: 270px; }
+  #s6 #brief { height: 400px; top: 110px; }
+  #s7 .rule .st, #s8 .rule .st { font-size: 30px; }
+  #s7 .rule .ic, #s8 .rule .ic { background: linear-gradient(135deg,#2F6BFF,#7A3DFF); color: #fff; }
+  #s3 .arow .nm { top: 26px; font-size: 32px; }
+  #s3 .arow .pct { right: 40px; top: 24px; font-size: 32px; }
+  #lim3 .chip { background: rgba(79,70,255,.12); color: var(--cyan); border: 1.5px solid rgba(79,70,255,.35); }
+  #s5 .arow .stop { width: 170px; font-size: 22px; }
+  #s5 .arow .pct { right: 220px; }
+  #s9 .warn .s { color: rgba(14,19,48,.6); }
+
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="grid" class="abs"></div>
+  <div id="glowA" class="abs"></div>
+  <div id="glowB" class="abs"></div>
+  <div id="vignette" class="abs"></div>
+
+  <div id="hud" class="abs">
+    <div id="pill" class="abs"><svg class="catlogo" width="34" height="34" viewBox="0 0 100 100"><defs><linearGradient id="cg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6BFF"/><stop offset="1" stop-color="#7A3DFF"/></linearGradient></defs>
+<path d="M16 44 L20 8 L42 27 Q50 25 58 27 L80 8 L84 44 Q92 60 84 75 Q72 93 50 93 Q28 93 16 75 Q8 60 16 44 Z" fill="url(#cg1)"/>
+<path d="M24 18 L26 36 L36 28 Z M76 18 L74 36 L64 28 Z" fill="#FFFFFF" opacity=".35"/>
+<rect class="eyeL" x="30" y="50" width="12" height="16" rx="6" fill="#FFFFFF"/><rect class="eyeR" x="58" y="50" width="12" height="16" rx="6" fill="#FFFFFF"/>
+<path d="M46 72 L54 72 L50 77 Z" fill="#FFFFFF"/></svg><span class="wm">에티캣</span></div>
+    <div id="brand" class="abs">AI 꿀팁 <b>#02</b></div>
+  </div>
+  <div id="prog" class="abs"><div class="seg"><i id="f1"></i></div><div class="seg"><i id="f2"></i></div><div class="seg"><i id="f3"></i></div><div class="seg"><i id="f4"></i></div><div class="seg"><i id="f5"></i></div></div>
+
+  <div id="world" class="abs" style="inset:0">
+    <!-- s1 hook: 대신 거는 전화 -->
+    <div id="s1" class="scene">
+      <div class="label abs"><span class="sq"></span>PICKLE · 피클</div>
+      <div class="tline t1 abs"><span class="in">전화 예약, 이제</span></div>
+      <div class="tline t2 abs"><span class="in"><span class="hl"><span class="bx"></span><span class="tx">AI가</span></span> 대신 건다</span></div>
+      <div class="card abs">
+        <div id="p1" class="pk-phone abs" style="left:90px;top:50px">
+          <div class="nt"></div>
+          <div class="pk-ava abs" style="left:100px;top:90px">☎</div>
+          <div id="p1name" class="pk-pn abs">OO식당</div>
+          <div id="p1st" class="pk-ps abs">발신 중…</div>
+          <div id="p1wave" class="pk-wave abs" style="left:20px;top:330px;width:260px"></div>
+          <div class="pk-end abs">●</div>
+        </div>
+        <div id="orbRing" class="abs"></div>
+        <div id="orb1" class="orb abs"></div>
+        <div id="working" class="chip abs">● 대신 통화 중</div>
+        <div id="k1" class="task abs" style="top:400px"><span class="ck"></span>식당 예약</div>
+        <div id="k2" class="task abs" style="top:468px"><span class="ck"></span>예약 변경</div>
+        <div id="k3" class="task abs" style="top:536px"><span class="ck"></span>약속 조율</div>
+      </div>
+    </div>
+
+    <!-- s2 what -->
+    <div id="s2" class="scene">
+      <div class="label abs"><span class="sq"></span>피클이란?</div>
+      <div class="tline t1 abs"><span class="in">전화 · 예약 · 주문</span></div>
+      <div class="tline t2 abs"><span class="in"><span class="hl"><span class="bx"></span><span class="tx">대신</span></span> 해 주는 AI</span></div>
+      <div class="card abs">
+        <div id="c1" class="chan abs" style="left:40px"><span class="ic">☎</span><b>전화</b></div>
+        <div id="c2" class="chan abs" style="left:335px"><span class="ic">◷</span><b>예약</b></div>
+        <div id="c3" class="chan abs" style="left:630px"><span class="ic">₩</span><b>주문</b></div>
+        <div id="aiBadge" class="chip abs" style="left:345px;top:226px">AI 에이전트 앱</div>
+        <div id="a1" class="act abs" style="left:150px;width:640px;top:320px"><span class="spin"></span><span class="ok">✓</span>토요일 저녁 7시, 4명 예약</div>
+        <div id="a2" class="act abs" style="left:150px;width:640px;top:400px"><span class="spin"></span><span class="ok">✓</span>병원 진료 시간 확인</div>
+        <div id="a3" class="act abs" style="left:150px;width:640px;top:480px"><span class="spin"></span><span class="ok">✓</span>점심 도시락 주문</div>
+      </div>
+    </div>
+
+    <!-- s3 price -->
+    <div id="s3" class="scene">
+      <div class="label abs"><span class="sq"></span>얼마예요?</div>
+      <div class="tline t1 abs"><span class="in">한국 계정은</span></div>
+      <div class="tline t2 abs"><span class="in"><span class="hl"><span class="bx"></span><span class="tx">무료</span></span> · 하루 한도</span></div>
+      <div class="card abs">
+        <div id="planPlus" class="plan abs" style="left:70px;top:60px;width:360px;height:220px"><b style="font-size:84px;margin-top:30px">0원</b><span>한국 계정 · 무료</span></div>
+        <div id="openStamp" class="stamp abs" style="left:520px;top:110px">FREE ✓</div>
+        <div id="use3" class="arow abs" style="left:70px;top:360px;width:800px;height:150px">
+          <span class="nm">오늘 사용량</span><span class="pct"></span><span class="trk" style="width:740px;top:86px;height:20px"><i></i></span>
+        </div>
+        <div id="lim3" class="abs" style="left:0;top:540px;width:940px;text-align:center"><span class="chip" style="display:inline-block">하루 한도 · 매일 다시 채워져요</span></div>
+      </div>
+    </div>
+
+    <!-- s4 이럴 땐 1: 식당 예약 -->
+    <div id="s4" class="scene">
+      <div class="label abs"><span class="sq"></span>이럴 땐 <span class="k">01</span> / 03</div>
+      <div class="tline t1 abs"><span class="in">식당 예약 전화</span></div>
+      <div class="tline t2 abs"><span class="in"><span class="hl"><span class="bx"></span><span class="tx">말만</span></span> 하면 끝</span></div>
+      <div class="card abs">
+        <div id="s4shop" class="chip abs" style="left:40px;top:40px">☎ OO식당</div>
+        <div id="b4u" class="bubble abs pk-me" style="right:40px;top:120px"><span id="b4uTxt"></span></div>
+        <div id="b4c" class="bubble abs pk-ai" style="left:40px;top:230px">식당에 전화 거는 중…</div>
+        <div id="wave4" class="pk-wave abs" style="left:40px;top:320px;width:860px"></div>
+        <div id="b4d" class="bubble abs pk-done" style="left:40px;top:440px">예약 완료 ✓ 토 19:00 · 4명</div>
+      </div>
+    </div>
+
+    <!-- s5 이럴 땐 2: 귀찮은 통화 -->
+    <div id="s5" class="scene">
+      <div class="label abs"><span class="sq"></span>이럴 땐 <span class="k">02</span> / 03</div>
+      <div class="tline t1 abs"><span class="in">예약 변경 · 문의</span></div>
+      <div class="tline t2 abs"><span class="in"><span class="hl"><span class="bx"></span><span class="tx">귀찮은</span></span> 통화도</span></div>
+      <div class="card abs">
+        <div id="actPanel" class="abs">
+          <div class="head abs" style="left:30px;top:6px">CALLS · 맡긴 통화 3</div>
+          <div id="r1" class="arow abs" style="top:60px"><span class="nm">예약 시간 변경</span><span class="pct"></span><span class="trk"><i></i></span><span class="stop"></span></div>
+          <div id="r2" class="arow abs" style="top:200px"><span class="nm">영업시간 문의</span><span class="pct"></span><span class="trk"><i></i></span><span class="stop"></span></div>
+          <div id="r3" class="arow abs" style="top:340px"><span class="nm">배송 일정 문의</span><span class="pct"></span><span class="trk"><i></i></span><span class="stop"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- s6 이럴 땐 3: 약속 조율 -->
+    <div id="s6" class="scene">
+      <div class="label abs"><span class="sq"></span>이럴 땐 <span class="k">03</span> / 03</div>
+      <div class="tline t1 abs"><span class="in">친구들 약속 시간</span></div>
+      <div class="tline t2 abs"><span class="in"><span class="hl"><span class="bx"></span><span class="tx">대신</span></span> 조율</span></div>
+      <div class="card abs">
+        <div id="m1" class="mail abs" style="top:120px"><span class="tag" style="background:var(--blue);color:var(--navy)">민지</span><span class="pk-mt">토 6시 · 7시</span></div>
+        <div id="m2" class="mail abs" style="top:236px"><span class="tag" style="background:var(--blue);color:var(--navy)">준호</span><span class="pk-mt">토 7시 · 8시</span></div>
+        <div id="m3" class="mail abs" style="top:352px"><span class="tag" style="background:var(--blue);color:var(--navy)">서연</span><span class="pk-mt">금 8시 · 토 7시</span></div>
+        <div id="arrow4" class="abs">›</div>
+        <div id="brief" class="abs">
+          <div class="bt">약속 확정</div><div class="bs">PICKLE · 조율 완료</div>
+          <div id="bl1" class="bl" style="top:150px">토요일 저녁 7시</div>
+          <div id="bl2" class="bl" style="top:214px">민지 · 준호 · 서연</div>
+          <div id="bl3" class="bl" style="top:278px">모두 가능 ✓</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- s7 시작하는 법 -->
+    <div id="s7" class="scene">
+      <div class="label abs"><span class="sq"></span>시작하는 법</div>
+      <div class="tline t1 abs"><span class="in">앱 설치하고</span></div>
+      <div class="tline t2 abs"><span class="in"><span class="hl"><span class="bx"></span><span class="tx">초대 · 대기</span></span> 거치기</span></div>
+      <div class="card abs">
+        <div id="g1" class="rule abs" style="top:50px"><span class="ic">1</span><span class="nm">앱 설치</span><span class="st" style="background:var(--cyan);color:var(--navy)">iOS · 안드로이드</span></div>
+        <div id="g2" class="rule abs" style="top:250px"><span class="ic">2</span><span class="nm">초대 · 대기</span><span class="st" style="background:var(--ice);color:var(--navy)">순서 오면 입장</span></div>
+        <div id="g3" class="rule abs" style="top:450px"><span class="ic">3</span><span class="nm">시작!</span><span class="st" style="background:var(--white);color:var(--navy)">말로 시키기 ✓</span></div>
+      </div>
+    </div>
+
+    <!-- s8 확인 먼저 -->
+    <div id="s8" class="scene">
+      <div class="label abs"><span class="sq"></span>쓰는 법 · <span class="k">확인 먼저</span></div>
+      <div class="tline t1 abs"><span class="in">전화 · 결제는</span></div>
+      <div class="tline t2 abs"><span class="in"><span class="hl"><span class="bx"></span><span class="tx">먼저</span></span> 확인받기</span></div>
+      <div class="card abs">
+        <div id="rulesHead" class="head abs">MY RULES</div>
+        <div id="ru1" class="rule abs" style="top:100px"><span class="ic">☎</span><span class="nm">전화</span><span class="st" style="background:var(--cyan);color:var(--navy)">먼저 묻기 ?</span></div>
+        <div id="ru2" class="rule abs" style="top:268px"><span class="ic">₩</span><span class="nm">결제</span><span class="st" style="background:var(--cyan);color:var(--navy)">먼저 묻기 ?</span></div>
+        <div id="ru3" class="rule abs" style="top:436px"><span class="ic">Q</span><span class="nm">검색 · 정리</span><span class="st" style="background:var(--ice);color:var(--navy)">알아서 ✓</span></div>
+      </div>
+    </div>
+
+    <!-- s9 알아 둘 것 -->
+    <div id="s9" class="scene">
+      <div class="label abs"><span class="sq"></span>알아 둘 것</div>
+      <div class="tline t1 abs"><span class="in">무단 전화 논란</span></div>
+      <div class="tline t2 abs"><span class="in">결과는 <span class="hl"><span class="bx"></span><span class="tx">꼭 확인</span></span></span></div>
+      <div class="card abs">
+        <div id="w1" class="warn abs" style="top:40px"><span class="ic">!</span><span class="t">논란</span><span class="m">허락 없이 전화</span><span class="s">대표가 공식 사과 · 개선 약속</span></div>
+        <div id="w2" class="warn abs" style="top:320px"><span class="ic">✕</span><span class="t">주의</span><span class="m">막아 둔 서비스도</span><span class="s">결과는 꼭 직접 확인</span></div>
+        <div id="chkStamp" class="stamp abs">CHECK ✓</div>
+      </div>
+    </div>
+
+    <!-- s10 오늘 할 일 -->
+    <div id="s10" class="scene">
+      <div class="label abs"><span class="sq"></span>오늘 할 일</div>
+      <div class="tline t1 abs"><span class="in">미뤄 둔 전화</span></div>
+      <div class="tline t2 abs"><span class="in"><span class="hl"><span class="bx"></span><span class="tx">한 통</span></span>만 맡기기</span></div>
+      <div class="card abs">
+        <div id="d1" class="todo abs" style="top:50px"><span class="bx"></span><span class="n">STEP 01</span><span class="m">미뤄 둔 전화 고르기</span></div>
+        <div id="d2" class="todo abs" style="top:245px"><span class="bx"></span><span class="n">STEP 02</span><span class="m">전화 전 확인받기</span></div>
+        <div id="d3" class="todo abs" style="top:440px"><span class="bx"></span><span class="n">STEP 03</span><span class="m">피클에게 맡기기</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="cap" class="abs"><div id="capRow"><div id="capBox" class="abs"></div><span id="capWords"></span></div></div>
+
+  <!-- ending -->
+  <div id="end" class="abs">
+    <svg id="endBox" class="abs" viewBox="0 0 200 200">
+      <path id="ebBody" d="M40 90 L100 120 L160 90 L160 160 L100 190 L40 160 Z" fill="#2F6BFF" stroke="#4F46FF" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M100 120 L100 190 L160 160 L160 90 Z" fill="#1C2A8C"/>
+      <path id="ebLidL" d="M40 90 L100 60 L70 40 L10 70 Z" fill="#4F46FF" stroke="#5A6190" stroke-width="3" stroke-linejoin="round"/>
+      <path id="ebLidR" d="M160 90 L100 60 L130 40 L190 70 Z" fill="#4F46FF" stroke="#5A6190" stroke-width="3" stroke-linejoin="round"/>
+      <g id="spark" fill="#0E1330"><path d="M100 0 L108 24 L132 32 L108 40 L100 64 L92 40 L68 32 L92 24 Z"/></g>
+    </svg>
+    <div id="endLogo" class="abs"><svg class="catlogo" width="220" height="220" viewBox="0 0 100 100"><defs><linearGradient id="cg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6BFF"/><stop offset="1" stop-color="#7A3DFF"/></linearGradient></defs>
+<path d="M16 44 L20 8 L42 27 Q50 25 58 27 L80 8 L84 44 Q92 60 84 75 Q72 93 50 93 Q28 93 16 75 Q8 60 16 44 Z" fill="url(#cg2)"/>
+<path d="M24 18 L26 36 L36 28 Z M76 18 L74 36 L64 28 Z" fill="#FFFFFF" opacity=".35"/>
+<rect class="eyeL" x="30" y="50" width="12" height="16" rx="6" fill="#FFFFFF"/><rect class="eyeR" x="58" y="50" width="12" height="16" rx="6" fill="#FFFFFF"/>
+<path d="M46 72 L54 72 L50 77 Z" fill="#FFFFFF"/></svg></div><div id="endTitle" class="abs"><span class="s">매주 쓸모 있는 AI 꿀팁</span><span class="b"><span class="c">에티캣</span></span></div>
+    <div id="search" class="abs"><div class="q"><span id="sq"></span><span id="caretE" class="caret"></span></div><div class="go"><i></i></div></div>
+    <div id="endRip" class="rip abs"></div>
+    <svg id="endCur" class="cursor abs" viewBox="0 0 44 56"><path d="M4 2 L4 46 L15 36 L23 54 L31 50 L23 33 L38 33 Z" fill="#0E1330" stroke="#F5F7FF" stroke-width="3" stroke-linejoin="round"/></svg>
+    <div id="tagline" class="abs"><span>구독하고 다음 꿀팁도 받아 가세요</span></div>
+  </div>
+
+  <div id="sl1" class="slice abs" style="background:#4F46FF"></div>
+  <div id="sl2" class="slice abs" style="background:#1C2A8C"></div>
+  <div id="sl3" class="slice abs" style="background:#2F6BFF"></div>
+  <div id="sl4" class="slice abs" style="background:#5A6190"></div>
+  <div id="flash" class="abs"></div>
+</div>
+
+<script>
+const LINES = __LINES__;
+const $ = (id) => document.getElementById(id);
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const prog = (t, a, d) => clamp((t - a) / d);
+const lerp = (a, b, u) => a + (b - a) * u;
+const expoOut = (u) => (u >= 1 ? 1 : 1 - Math.pow(2, -10 * u));
+const p3Out = (u) => 1 - Math.pow(1 - u, 3);
+const p2In = (u) => u * u;
+const p2InOut = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+const backOut = (u, s = 1.8) => 1 + (s + 1) * Math.pow(u - 1, 3) + s * Math.pow(u - 1, 2);
+function mulberry32(a) { return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// word start time: line (1-based), word index (0-based)
+const W = (li, k) => LINES[li - 1].w[k][1];
+const LS = (li) => LINES[li - 1].start;
+const VOICE_END = LINES[LINES.length - 1].end;
+const END = VOICE_END + 0.2;           // ending starts
+const TOTAL = END + 6.8;
+
+// scenes: [id, start]
+const ST = [["s1", 0.0], ["s2", LS(2) - 0.05], ["s3", LS(3) - 0.05], ["s4", LS(4) - 0.05], ["s5", LS(5) - 0.05],
+            ["s6", LS(6) - 0.05], ["s7", LS(7) - 0.05], ["s8", LS(8) - 0.05], ["s9", LS(9) - 0.05], ["s10", LS(10) - 0.05]];
+const SS = Object.fromEntries(ST.map(([id, s]) => [id, s]));
+const WHIP = 0.32;
+
+// ---------- sfx cue list (exported for the mixer) ----------
+const CUES = [];
+const cue = (n, t, g = 1, d = 0) => CUES.push([n, +t.toFixed(3), g, d]);
+
+// ---------- captions: auto chunk 1-3 eojeol, ~9 hangul max, break after punctuation ----------
+const chunks = [];
+LINES.forEach((L) => {
+  let cur = [];
+  const hlen = (ws) => ws.reduce((a, w) => a + w[0].replace(/[.,]/g, "").length, 0);
+  L.w.forEach((w, k) => {
+    cur.push(w);
+    const last = k === L.w.length - 1;
+    const punct = /[.,]$/.test(w[0]);
+    const next = L.w[k + 1];
+    const tooLong = next && (cur.length >= 3 || hlen(cur) + next[0].length > 9);
+    if (last || punct || tooLong) { chunks.push({ words: cur, lineEnd: L.end }); cur = []; }
+  });
+});
+chunks.forEach((c, i) => { c.start = c.words[0][1] - 0.05; const nx = chunks[i + 1]; c.end = nx ? nx.words[0][1] - 0.05 : c.lineEnd + 0.3; if (c.end - c.lineEnd > 0.35) c.end = c.lineEnd + 0.35; });
+const clean = (w) => w.replace(/[.,]/g, "");
+let curChunk = -2;
+
+// ---------- helpers ----------
+function show(el, t, t0, o = {}) {
+  const d = o.d ?? 0.4, u = expoOut(prog(t, t0, d));
+  el.style.opacity = u * (o.max ?? 1);
+  el.style.transform = `translate(${lerp(o.dx ?? 0, 0, u)}px, ${lerp(o.dy ?? 30, 0, u)}px) scale(${lerp(o.s ?? 1, 1, u)})`;
+  return u;
+}
+function pop(el, t, t0, from = 0, d = 0.32, extra = "") {
+  const u = prog(t, t0, d); const s = u <= 0 ? from : lerp(from, 1, backOut(u));
+  el.style.transform = `scale(${s}) ${extra}`; el.style.opacity = clamp(u * 3);
+  return u;
+}
+function slam(el, t, t0, rot = -8, from = 2.4) {
+  const u = prog(t, t0, 0.15); el.style.opacity = u > 0 ? 1 : 0;
+  el.style.transform = `scale(${lerp(from, 1, p2In(u))}) rotate(${rot}deg)`;
+}
+function typeTxt(el, txt, t, t0, cps = 16) {
+  const n = Math.floor(Math.max(0, t - t0) * cps); el.textContent = txt.slice(0, Math.min(n, txt.length)); return n >= txt.length;
+}
+function ripple(el, t, t0) { const u = prog(t, t0, 0.4); el.style.opacity = u > 0 && u < 1 ? 1 - u : 0; el.style.transform = `scale(${lerp(0.6, 2, u)})`; }
+function moveCur(el, t, pts) { // pts: [[t,x,y],...]
+  let x = pts[0][1], y = pts[0][2];
+  for (let i = 0; i < pts.length - 1; i++) { const [ta, xa, ya] = pts[i], [tb, xb, yb] = pts[i + 1]; if (t >= ta) { const u = p2InOut(prog(t, ta, tb - ta)); x = lerp(xa, xb, u); y = lerp(ya, yb, u); } }
+  el.style.left = x + "px"; el.style.top = y + "px"; el.style.opacity = clamp((t - pts[0][0] + 0.2) / 0.2);
+}
+
+function setScene(id, x, op) {
+  const el = $(id);
+  el.style.transform = `translateX(${x}px) skewX(${(x / 1080) * -8}deg)`;
+  el.style.opacity = op; el.style.visibility = op <= 0.001 ? "hidden" : "visible";
+}
+function titleIn(sid, t0, t) {
+  const s = $(sid);
+  s.querySelectorAll(".tline .in").forEach((el, i) => { const u = expoOut(prog(t, t0 + 0.08 + i * 0.07, 0.45)); el.style.transform = `translateY(${lerp(110, 0, u)}%)`; });
+  const lab = s.querySelector(".label"); const ul = p3Out(prog(t, t0, 0.3)); lab.style.opacity = ul; lab.style.transform = `translateX(${lerp(-30, 0, ul)}px)`;
+  const bx = s.querySelector(".hl .bx"); bx.style.transform = `scaleX(${expoOut(prog(t, t0 + 0.3, 0.35))})`;
+  s.querySelector(".hl .tx").style.color = t >= t0 + 0.42 ? "var(--navy)" : "var(--white)";
+  const card = s.querySelector(".card"); const uc = expoOut(prog(t, t0 + 0.12, 0.5));
+  card.style.opacity = uc; card.style.transform = `translateY(${lerp(60, 0, uc)}px) scale(${lerp(0.94, 1, uc)})`;
+  s.querySelectorAll(".corner").forEach((c, i) => { const uk = p3Out(prog(t, t0 + 0.35, 0.35)); c.style.opacity = uk; c.style.transform = `translate(${(i ? 1 : -1) * lerp(24, 0, uk)}px, ${(i ? 1 : -1) * lerp(24, 0, uk)}px)`; });
+}
+
+// ---------- scene animations (피클편) ----------
+function bars(el, t, on, n = 24, amp = 66) {
+  if (!el.children.length) for (let i = 0; i < n; i++) el.appendChild(document.createElement("i"));
+  [...el.children].forEach((b, i) => { const h = 12 + amp * Math.abs(Math.sin(t * 9 + i * 0.7) * Math.sin(t * 3.3 + i * 0.31)); b.style.height = `${on ? h : 12}px`; });
+}
+const A = {};
+A.s1 = (t) => {
+  const tc = W(1, 3);                           // "AI가" → call connects
+  show($("p1"), t, 0.15, { dy: 50, d: 0.45 });
+  const ringing = t > 0.3 && t < tc; $("p1").style.transform += ` rotate(${ringing ? Math.sin(t * 46) * 2.2 : 0}deg)`;
+  $("p1st").textContent = t < tc ? "발신 중…" : `통화 중 00:${String(Math.min(59, Math.floor((t - tc) * 4))).padStart(2, "0")}`;
+  $("p1st").style.color = t < tc ? "rgba(255,255,255,.65)" : "#8FB0FF";
+  bars($("p1wave"), t, t >= tc, 18, 60); $("p1wave").style.opacity = prog(t, tc - 0.1, 0.25);
+  const ub = prog(t, tc - 0.1, 0.5);
+  $("orb1").style.opacity = clamp(ub * 2); $("orb1").style.transform = `translateY(${lerp(140, 0, expoOut(ub))}px) scale(${ub <= 0 ? 0.4 : lerp(0.4, 1, backOut(ub)) * (1 + Math.sin(t * 5) * 0.03)})`;
+  $("orbRing").style.opacity = clamp(ub * 2) * 0.9; $("orbRing").style.transform = `rotate(${t * 60}deg) scale(${lerp(0.6, 1, expoOut(ub))})`;
+  pop($("working"), t, tc + 0.25, 0.6, 0.3);
+  const k0 = W(1, 5) - 0.2;
+  [["k1", k0, k0 + 0.35], ["k2", k0 + 0.16, k0 + 0.6], ["k3", k0 + 0.32, k0 + 0.85]].forEach(([id, a, c]) => {
+    const el = $(id); show(el, t, a, { dx: 60, dy: 0, d: 0.35 });
+    const ck = el.querySelector(".ck"), done = t >= c; ck.style.background = done ? "var(--cyan)" : "transparent"; ck.textContent = done ? "✓" : "";
+    ck.style.transform = `scale(${done ? lerp(1.5, 1, p3Out(prog(t, c, 0.2))) : 1})`; el.style.borderColor = done ? "rgba(79,70,255,.7)" : "rgba(79,70,255,.28)";
+  });
+};
+A.s2 = (t) => {
+  pop($("c1"), t, W(2, 1), 0.4); pop($("c2"), t, W(2, 2), 0.4); pop($("c3"), t, W(2, 3), 0.4);
+  const lit = (el, on) => { el.style.borderColor = on ? "var(--cyan)" : "rgba(14,19,48,.22)"; el.style.boxShadow = on ? "0 0 40px rgba(79,70,255,.35)" : "none"; };
+  lit($("c1"), t >= W(2, 1) && t < W(2, 2)); lit($("c2"), t >= W(2, 2) && t < W(2, 3)); lit($("c3"), t >= W(2, 3) && t < W(2, 4) + 0.3);
+  pop($("aiBadge"), t, W(2, 7), 0.3, 0.35);
+  [["a1", 0.0, 0.45], ["a2", 0.15, 0.75], ["a3", 0.3, 1.05]].forEach(([id, a, c]) => {
+    const t0 = W(2, 4) + a, tc = W(2, 4) + c, el = $(id); show(el, t, t0, { dy: 30, d: 0.35 });
+    const done = t >= tc; el.querySelector(".spin").style.display = done ? "none" : "block"; el.querySelector(".spin").style.transform = `rotate(${t * 540}deg)`;
+    const ok = el.querySelector(".ok"); ok.style.display = done ? "block" : "none"; ok.style.transform = `scale(${lerp(1.6, 1, p3Out(prog(t, tc, 0.2)))})`;
+  });
+};
+A.s3 = (t) => {
+  const tp = W(3, 1), us = prog(t, tp, 0.16), pl = $("planPlus");
+  pl.style.opacity = us > 0 ? 1 : 0; pl.style.transform = `scale(${us >= 1 ? 1 + Math.max(0, 0.05 - (t - tp - 0.16)) : lerp(2.2, 1, p2In(us))}) rotate(${lerp(-6, 0, us)}deg)`;
+  slam($("openStamp"), t, tp + 0.35, -8, 2.2);
+  show($("use3"), t, W(3, 5) - 0.2, { dy: 40, d: 0.4 });
+  const f = 0.8 * p3Out(prog(t, W(3, 6), 1.1)); $("use3").querySelector(".trk i").style.transform = `scaleX(${f})`;
+  $("use3").querySelector(".pct").textContent = `${Math.round(f * 100)}%`;
+  show($("lim3"), t, W(3, 7) + 0.1, { dy: 20, d: 0.35 });
+};
+A.s4 = (t) => {
+  const s = SS.s4, tu = W(4, 5), tc = W(4, 3), td = W(4, 8);
+  pop($("s4shop"), t, s + 0.25, 0.5, 0.3);
+  const ub = expoOut(prog(t, tu - 0.15, 0.3)); $("b4u").style.opacity = ub; $("b4u").style.transform = `translateY(${lerp(20, 0, ub)}px)`;
+  typeTxt($("b4uTxt"), "토요일 저녁 7시, 4명 예약해 줘", t, tu - 0.05, 20);
+  const calling = t >= W(4, 7) - 0.1 && t < td;
+  const uc = expoOut(prog(t, W(4, 7) - 0.1, 0.3)); $("b4c").style.opacity = uc * (t >= td ? 0.45 : 1); $("b4c").style.transform = `translateY(${lerp(20, 0, uc)}px)`;
+  bars($("wave4"), t, calling || (t >= td && t < td + 0.2), 30, 70); $("wave4").style.opacity = uc * (t >= td + 0.2 ? 0.25 : 1);
+  pop($("b4d"), t, td, 0.5, 0.35);
+  void tc;
+};
+A.s5 = (t) => {
+  const tl = W(5, 0);
+  [["r1", 0.0, 1.1], ["r2", 0.35, 1.7], ["r3", 0.7, 2.3]].forEach(([id, a, c], i) => {
+    const el = $(id); show(el, t, tl - 0.1 + i * 0.12, { dy: 40, d: 0.4 });
+    const p = p3Out(prog(t, tl + a, c - a)), done = t >= tl + c;
+    el.querySelector(".trk i").style.transform = `scaleX(${p})`;
+    el.querySelector(".pct").textContent = done ? "완료" : `${Math.round(p * 100)}%`;
+    const st = el.querySelector(".stop"); st.textContent = done ? "완료 ✓" : (t >= tl + a ? "☎ 통화 중" : "대기");
+    st.style.background = done ? "var(--cyan)" : "transparent"; st.style.color = done ? "#fff" : "var(--ice)"; st.style.borderColor = done ? "var(--cyan)" : "rgba(14,19,48,.45)";
+  });
+};
+A.s6 = (t) => {
+  const tg = W(6, 5); // "조율해" → times fly into the confirmed card
+  ["m1", "m2", "m3"].forEach((id, i) => {
+    const el = $(id), a = W(6, 0) + i * 0.18;
+    const ui = expoOut(prog(t, a, 0.35)), uf = p2In(prog(t, tg + i * 0.08, 0.35));
+    el.style.opacity = ui * (1 - uf);
+    el.style.transform = `translate(${lerp(-60, 0, ui) + uf * 520}px, ${uf * (300 - (120 + i * 116))}px) scale(${lerp(1, 0.3, uf)})`;
+    el.style.borderColor = t >= W(6, 2) && t < tg ? "rgba(79,70,255,.6)" : "rgba(14,19,48,.10)";
+  });
+  $("arrow4").style.opacity = prog(t, tg, 0.2) * (0.6 + 0.4 * Math.sin(t * 10));
+  const ub = expoOut(prog(t, tg + 0.15, 0.45)); $("brief").style.opacity = ub; $("brief").style.transform = `translateX(${lerp(40, 0, ub)}px) scale(${lerp(0.9, 1, ub)})`;
+  ["bl1", "bl2", "bl3"].forEach((id, i) => show($(id), t, tg + 0.3 + i * 0.13, { dx: 30, dy: 0, d: 0.25 }));
+};
+A.s7 = (t) => {
+  [["g1", W(7, 1) - 0.15, W(7, 2)], ["g2", W(7, 3) - 0.15, W(7, 5)], ["g3", W(7, 6) - 0.1, W(7, 7)]].forEach(([id, a, b]) => {
+    const el = $(id); show(el, t, a, { dx: -60, dy: 0, d: 0.35 });
+    slam(el.querySelector(".st"), t, b, 0, 1.8);
+    el.style.borderColor = t >= b ? "rgba(79,70,255,.6)" : "rgba(14,19,48,.2)";
+  });
+};
+A.s8 = (t) => {
+  $("rulesHead").style.opacity = prog(t, SS.s8 + 0.3, 0.25);
+  [["ru1", W(8, 4), W(8, 9)], ["ru2", W(8, 5), W(8, 9) + 0.18], ["ru3", W(8, 10), W(8, 10) + 0.35]].forEach(([id, a, b]) => {
+    const el = $(id); show(el, t, a - 0.15, { dx: -60, dy: 0, d: 0.35 });
+    slam(el.querySelector(".st"), t, b - 0.02, 0, 1.8);
+    el.style.borderColor = t >= b ? "rgba(79,70,255,.6)" : "rgba(14,19,48,.2)";
+  });
+};
+A.s9 = (t) => {
+  show($("w1"), t, SS.s9 + 0.2, { dy: 40 }); show($("w2"), t, W(9, 8) - 0.1, { dy: 40 });
+  $("w1").style.borderColor = t >= W(9, 6) && t < W(9, 8) ? "var(--cyan)" : "rgba(14,19,48,.22)";
+  $("w2").style.borderColor = t >= W(9, 12) ? "var(--cyan)" : "rgba(14,19,48,.22)";
+  slam($("chkStamp"), t, W(9, 13), -8, 2.2);
+};
+A.s10 = (t) => {
+  [["d1", W(10, 1), W(10, 3)], ["d2", W(10, 4), W(10, 5) + 0.15], ["d3", W(10, 6), W(10, 7)]].forEach(([id, a, c], i) => {
+    const el = $(id); show(el, t, SS.s10 + 0.25 + i * 0.12, { dx: 60, dy: 0, d: 0.4 });
+    const bx = el.querySelector(".bx"), done = t >= c; bx.style.background = done ? "var(--cyan)" : "transparent"; bx.textContent = done ? "✓" : "";
+    bx.style.transform = `scale(${done ? lerp(1.6, 1, p3Out(prog(t, c, 0.2))) : 1})`;
+    el.style.borderColor = done ? "rgba(79,70,255,.7)" : "rgba(14,19,48,.22)";
+  });
+  const pulse = t >= W(10, 8) ? 1 + 0.02 * Math.sin((t - W(10, 8)) * 8) : 1; $("s10").querySelector(".card").style.transform = `scale(${pulse})`;
+};
+
+A.end = (t) => {
+  const e = END;
+  const ub = prog(t, e + 0.15, 0.6);
+  $("endBox").style.opacity = clamp(ub * 3); $("endBox").style.transform = `translateY(${lerp(60, 0, expoOut(ub))}px) scale(${lerp(0.6, 1, backOut(clamp(ub)))})`;
+  const lid = p3Out(prog(t, e + 0.55, 0.4));
+  $("ebLidL").setAttribute("transform", `rotate(${-lid * 35} 40 90)`); $("ebLidR").setAttribute("transform", `rotate(${lid * 35} 160 90)`);
+  const sp = prog(t, e + 0.75, 0.5); $("spark").setAttribute("transform", `translate(0 ${lerp(60, -10, expoOut(sp))}) rotate(${t * 40} 100 32)`); $("spark").style.opacity = sp > 0 ? 1 : 0;
+  const ul = prog(t, e + 0.12, 0.55); $("endLogo").style.opacity = clamp(ul * 3);
+  $("endLogo").style.transform = `translateY(${lerp(80, 0, expoOut(ul))}px) scale(${ul <= 0 ? 0.5 : lerp(0.5, 1, backOut(ul))}) rotate(${lerp(-12, 0, expoOut(ul))}deg)`;
+  const ut = expoOut(prog(t, e + 0.5, 0.5)); $("endTitle").style.opacity = ut; $("endTitle").style.transform = `translateY(${lerp(40, 0, ut)}px)`;
+  show($("search"), t, e + 1.2, { dy: 50, d: 0.45 });
+  typeTxt($("sq"), "에티캣", t, e + 1.6, 9);
+  $("caretE").style.opacity = t > e + 1.4 && t < e + 3.3 && Math.floor(t * 4) % 2 === 0 ? 1 : 0;
+  moveCur($("endCur"), t, [[e + 2.8, 960, 1240], [e + 3.2, 880, 1112], [e + 3.6, 880, 1112]]);
+  ripple($("endRip"), t, e + 3.3);
+  $("search").querySelector(".go").style.transform = `scale(${t >= e + 3.3 && t < e + 3.42 ? 0.92 : 1})`;
+  pop($("tagline"), t, e + 3.6, 0.6, 0.4);
+};
+
+// ---------- cues (피클편) ----------
+(function buildCues() {
+  ST.slice(1).forEach(([, s]) => { cue("whoosh", s - 0.08, 0.55); cue("click", s, 0.4); });
+  cue("whoosh", 0.0, 0.35); cue("ring", 0.3, 0.35, Math.max(0.4, W(1, 3) - 0.35)); cue("click", W(1, 3), 0.7); cue("chime", W(1, 3) + 0.05, 0.45);
+  cue("pop", W(1, 3) + 0.25, 0.5); [0, 0.16, 0.32].forEach((d) => cue("pop", W(1, 5) - 0.2 + d, 0.25)); [0.35, 0.6, 0.85].forEach((c) => cue("tick", W(1, 5) - 0.2 + c, 0.6));
+  cue("pop", W(2, 1), 0.5); cue("pop", W(2, 2), 0.5); cue("pop", W(2, 3), 0.5); [0.45, 0.75, 1.05].forEach((c) => cue("tick", W(2, 4) + c, 0.6)); cue("pop", W(2, 7), 0.6);
+  cue("stamp", W(3, 1), 1.0); cue("stamp", W(3, 1) + 0.35, 0.8); cue("chime", W(3, 1) + 0.4, 0.35); cue("swish", W(3, 5) - 0.2, 0.35); cue("riser", W(3, 6), 0.35, 1.0); cue("pop", W(3, 7) + 0.1, 0.4);
+  cue("pop", SS.s4 + 0.25, 0.4); cue("type", W(4, 5) - 0.05, 0.4, 0.9); cue("ring", W(4, 7) - 0.1, 0.3, Math.max(0.4, W(4, 8) - W(4, 7))); cue("notify", W(4, 8), 0.55); cue("chime", W(4, 8) + 0.05, 0.35);
+  [0, 0.12, 0.24].forEach((d) => cue("pop", W(5, 0) - 0.1 + d, 0.25)); [1.1, 1.7, 2.3].forEach((c) => cue("tick", W(5, 0) + c, 0.7));
+  [0, 0.18, 0.36].forEach((d) => cue("pop", W(6, 0) + d, 0.25)); cue("whoosh", W(6, 5), 0.4); [0, 1, 2].forEach((i) => cue("tick", W(6, 5) + 0.3 + i * 0.13, 0.45)); cue("chime", W(6, 6) + 0.2, 0.4);
+  [[W(7, 1), W(7, 2)], [W(7, 3), W(7, 5)], [W(7, 6), W(7, 7)]].forEach(([a, b]) => { cue("swish", a - 0.15, 0.35); cue("stamp", b, 0.7); });
+  [[W(8, 4), W(8, 9)], [W(8, 5), W(8, 9) + 0.18], [W(8, 10), W(8, 10) + 0.35]].forEach(([a, b]) => { cue("swish", a - 0.15, 0.35); cue("stamp", b, 0.7); });
+  cue("swish", SS.s9 + 0.2, 0.35); cue("swish", W(9, 8) - 0.1, 0.35); cue("stamp", W(9, 13), 0.9);
+  [0.25, 0.37, 0.49].forEach((d) => cue("swish", LS(10) + d, 0.25)); [W(10, 3), W(10, 5) + 0.15, W(10, 7)].forEach((c) => cue("tick", c, 0.7));
+  cue("riser", END - 0.6, 0.6, 0.6); cue("boom", END, 1.0); cue("pop", END + 0.15, 0.5); cue("chime", END + 0.75, 0.45); cue("whoosh", END + 1.2, 0.4);
+  cue("type", END + 1.6, 0.5, 1.2); cue("click", END + 3.3, 1.0); cue("pop", END + 3.6, 0.6); cue("chime", END + 3.65, 0.4);
+})();
+
+function blink(t) { // cat eyes blink every ~3.2s (deterministic)
+  const ph = (t % 3.2); const k = ph > 3.05 ? Math.max(0.12, Math.abs(ph - 3.125) / 0.075) : 1;
+  document.querySelectorAll(".catlogo").forEach((g) => g.querySelectorAll(".eyeL,.eyeR").forEach((e) => { e.setAttribute("height", 16 * k); e.setAttribute("y", 50 + 8 * (1 - k)); }));
+}
+function seek(t) {
+  blink(t);
+  $("grid").style.transform = `translate(${(-t * 14) % 120}px, ${(-t * 22) % 120}px)`;
+  $("glowA").style.transform = `translate(${Math.sin(t * 0.5) * 40}px, ${Math.cos(t * 0.4) * 30}px)`;
+  $("glowB").style.transform = `translate(${Math.cos(t * 0.35) * 50}px, ${Math.sin(t * 0.45) * 30}px)`;
+
+  const inEnd = t >= END;
+  const uh = expoOut(prog(t, 0.0, 0.5)) * (inEnd ? 0 : 1);
+  $("hud").style.opacity = uh; $("hud").style.transform = `translateY(${lerp(-30, 0, expoOut(prog(t, 0, 0.5)))}px)`; $("prog").style.opacity = uh;
+  const segs = [[0.05, SS.s4], [SS.s4, SS.s7], [SS.s7, SS.s9], [SS.s9, SS.s10], [SS.s10, END]];
+  segs.forEach(([a, b], i) => { $("f" + (i + 1)).style.transform = `scaleX(${prog(t, a, b - a).toFixed(4)})`; });
+
+  ST.forEach(([id, st], i) => {
+    const next = ST[i + 1]; const nextT = next ? next[1] : END;
+    let x = 0, op = 1;
+    if (t < st - 0.001 || t >= nextT + WHIP) { setScene(id, 1080, 0); return; }
+    if (i > 0 && t < st + WHIP) x = lerp(1080, 0, expoOut(prog(t, st, WHIP)));
+    if (t >= nextT) { const u = p2In(prog(t, nextT, WHIP * 0.7)); x = lerp(0, -1080, u); op = next ? 1 - u : 1 - prog(t, nextT, 0.05); }
+    setScene(id, x, op);
+    titleIn(id, st, t); A[id](t);
+  });
+
+  // ending
+  $("end").style.visibility = inEnd ? "visible" : "hidden";
+  if (inEnd) A.end(t);
+  $("flash").style.opacity = inEnd ? 1 - prog(t, END, 0.35) : 0;
+
+  // shake on slams
+  let shake = 0;
+  [W(3, 1) + 0.16, W(3, 1) + 0.5, W(7, 2), W(7, 5), W(7, 7), W(8, 9), W(8, 9) + 0.18, W(9, 13) + 0.15].forEach((s) => { const u = prog(t, s, 0.18); if (u > 0 && u < 1) shake = Math.sin(u * 40) * (1 - u) * 10; });
+
+  // glitch on scene changes
+  const rnd = mulberry32(Math.floor(t * 30) + 7);
+  let gl = 0; ST.slice(1).forEach(([, g]) => { if (t >= g - 0.03 && t < g + 0.15) gl = 1; });
+  $("world").style.transform = `translate(${(gl ? (rnd() - 0.5) * 12 : 0) + shake}px, ${shake * 0.5}px)`;
+  ["sl1", "sl2", "sl3", "sl4"].forEach((id) => {
+    const el = $(id); el.style.opacity = gl ? 0.18 + rnd() * 0.25 : 0;
+    el.style.top = `${Math.floor(rnd() * 1300) + 300}px`; el.style.height = `${8 + Math.floor(rnd() * 60)}px`; el.style.transform = `translateX(${(rnd() - 0.5) * 80}px)`;
+  });
+  document.querySelectorAll(".tline .in").forEach((el) => { el.style.textShadow = gl ? `${-6 - rnd() * 4}px 0 #4F46FF, ${6 + rnd() * 4}px 0 #1C2A8C` : "none"; });
+
+  // captions (C1)
+  let ci = -1; if (!inEnd) chunks.forEach((c, i) => { if (t >= c.start && t < c.end) ci = i; });
+  if (ci !== curChunk) { curChunk = ci; $("capWords").innerHTML = ci < 0 ? "" : chunks[ci].words.map((w) => `<span class="cw">${clean(w[0])}</span>`).join(""); }
+  const box = $("capBox");
+  if (ci < 0) { box.style.opacity = 0; $("capRow").style.opacity = 0; }
+  else {
+    const c = chunks[ci], els = $("capWords").querySelectorAll(".cw");
+    let wi = 0; c.words.forEach((w, k) => { if (t >= w[1] - 0.03) wi = k; });
+    els.forEach((e, k) => e.classList.toggle("on", k === wi));
+    const u = wi === 0 ? 1 : p3Out(prog(t, c.words[wi][1] - 0.03, 0.08)), a = els[Math.max(0, wi - 1)], b = els[wi];
+    box.style.left = `${lerp(a.offsetLeft, b.offsetLeft, u)}px`; box.style.width = `${lerp(a.offsetWidth, b.offsetWidth, u)}px`; box.style.opacity = 1;
+    const uin = p3Out(prog(t, c.start, 0.1)); $("capRow").style.transform = `scale(${lerp(0.92, 1, uin)})`; $("capRow").style.opacity = uin;
+  }
+}
+window.seek = seek; window.TOTAL = TOTAL; window.CUES = CUES; window.CHUNKS = chunks.map((c) => c.words.map((w) => w[0]).join(" "));
+document.fonts.ready.then(() => { seek(0); window.__ready = true; });
+</script>
+</body>
+</html>

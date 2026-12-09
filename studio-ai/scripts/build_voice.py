@@ -1,18 +1,8 @@
-# 줄별 wav -> voice_full.wav + lines.json (쉼 구간 + 음절 비례로 단어 타이밍 추정)
+# 줄별 wav(raw/ 또는 assets/voice/) -> voice_full.wav + lines_full.json. 대본은 lines.json(문장 배열)에서 읽음 (쉼 구간 + 음절 비례로 단어 타이밍 추정)
 import wave, json, numpy as np
 SR = 44100; GAP = 0.30; LEAD = 0.12
-TEXT = [
- "컴퓨터를 꺼도, 챗GPT가 대신 일합니다.",
- "닷츠는 자기만의 클라우드 컴퓨터에서 쉬지 않고 일하는 AI 비서예요.",
- "이제 플러스 요금제에도 열렸어요.",
- "출근 전에 메일이랑 일정을 정리해 두게 시키세요. 아침엔 요약만 보면 됩니다.",
- "슬랙이나 팀즈로 말을 걸어도 되고, 전화로 시켜도 돼요.",
- "하는 일은 활동 화면에서 보이고, 언제든 멈출 수 있어요.",
- "켜는 법은, 컴퓨터에서 챗GPT 닷츠 화면을 열고, 이름과 모습만 정하면 끝. 휴대폰으론 만든 뒤에 대화할 수 있어요.",
- "일 맡기기 전에 규칙부터 정하세요. 읽기는 허용, 보내기 전엔 묻기, 삭제는 금지.",
- "결제는 매번 내가 승인해야 하고, 닷츠도 실수할 수 있으니 중요한 결과는 꼭 확인하세요.",
- "오늘 작은 일 하나부터 맡겨 보세요. 미루고 계셨다면, 오늘부터 AI 비서 시작해 보세요.",
-]
+import sys
+TEXT = json.load(open(sys.argv[1] if len(sys.argv) > 1 else "lines.json", encoding="utf-8"))
 def syl(w):
     w = w.replace("GPT", "지피티").replace("AI", "에이아이")
     return max(1, len([c for c in w if '가' <= c <= '힣']))
@@ -28,7 +18,7 @@ def analyze(a):
     return s*0.01, (t+1)*0.01, gaps
 out = [np.zeros(int(LEAD*SR))]; T = LEAD; lines = []
 for i, text in enumerate(TEXT, 1):
-    w = wave.open(f"assets/voice/l{i}.wav"); a = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32)
+    w = wave.open(f"raw/l{i}.wav" if __import__("os").path.exists(f"raw/l{i}.wav") else f"assets/voice/l{i}.wav"); a = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32)
     vs, ve, gaps = analyze(a)
     cs, ce = max(0, vs-0.05), min(len(a)/SR, ve+0.15)
     clip = a[int(cs*SR):int(ce*SR)].copy(); f = int(.01*SR); clip[:f] *= np.linspace(0,1,f); g = int(.06*SR); clip[-g:] *= np.linspace(1,0,g)

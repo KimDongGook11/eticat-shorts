@@ -38,8 +38,21 @@ def items():
 
 
 def _no(d):
+    """에티캣 편은 화 번호(int), AI 꿀팁(ai02-…)은 "AI2" 같은 키."""
+    m = re.match(r"(?i)ai(\d+)", d.name)
+    if m:
+        return f"AI{int(m.group(1))}"
     m = re.match(r"(\d+)", d.name)
     return int(m.group(1)) if m else None
+
+
+def _label(no):
+    return f"AI 꿀팁 {no[2:]}편" if isinstance(no, str) else f"{no}화"
+
+
+def _keys(text):
+    """답장 속 번호들: "6 8" → [6, 8], "AI2" / "ai 2" → ["AI2"]."""
+    return [f"AI{int(a)}" if a else int(n) for a, n in re.findall(r"(?i)ai\s*(\d+)|(\d+)", text)]
 
 
 def _meta(d):
@@ -49,7 +62,7 @@ def _meta(d):
 def _how():
     return ("답장으로 알려 주세요\n"
             "· 승인 → 전부 업로드 대기열로\n"
-            "· 승인 6 8 → 골라서\n"
+            "· 승인 6 8 → 골라서 (AI 꿀팁은 승인 AI2)\n"
             "· 보류 7 (고칠 점) → 다음 제작 때 반영")
 
 
@@ -64,7 +77,7 @@ def send(force=False):
             continue
         m = _meta(d)
         note = (d / "agent_note.txt").read_text(encoding="utf-8").strip() if (d / "agent_note.txt").exists() else ""
-        cap = f"[검토] {_no(d)}화 · {m['title']}"
+        cap = f"[검토] {_label(_no(d))} · {m['title']}"
         if note:
             cap += f"\n\n📝 {note}"
         with open(d / "video.mp4", "rb") as f:
@@ -87,7 +100,7 @@ def _list_text():
     lines = ["검토함:"]
     for d in its:
         held = " (보류)" if (d / "feedback.txt").exists() else ""
-        lines.append(f"· {_no(d)}화 {_meta(d)['title']}{held}")
+        lines.append(f"· {_label(_no(d))} {_meta(d)['title']}{held}")
     q = sorted(p.name for p in config.QUEUE_DIR.iterdir() if p.is_dir()) if config.QUEUE_DIR.exists() else []
     lines.append(f"업로드 대기열: {len(q)}편 (약 {len(q)}일치)")
     return "\n".join(lines) + "\n\n" + _how()
@@ -124,16 +137,17 @@ def hold(num, reason):
 def handle(text):
     t = text.strip()
     if re.match(r"^(전부\s*)?승인", t):
-        nums = [int(x) for x in re.findall(r"\d+", t)] or None
+        nums = _keys(t) or None
         done = approve(nums)
         if not done:
             return "승인할 영상을 못 찾았어요.\n\n" + _list_text()
         q = len([p for p in config.QUEUE_DIR.iterdir() if p.is_dir()])
-        return f"✅ {', '.join(f'{n}화' for n in done)} 승인 → 업로드 대기열로 옮겼어요. (대기열 {q}편)"
-    m = re.match(r"^보류\s*(\d+)\s*(.*)$", t, re.S)
+        return f"✅ {', '.join(_label(n) for n in done)} 승인 → 업로드 대기열로 옮겼어요. (대기열 {q}편)"
+    m = re.match(r"^보류\s*((?:[aA][iI]\s*)?\d+)\s*(.*)$", t, re.S)
     if m:
-        ok = hold(int(m.group(1)), m.group(2) or "(사유 없음)")
-        return (f"⏸ {m.group(1)}화 보류. 의견은 다음 제작 때 반영할게요." if ok else f"{m.group(1)}화를 검토함에서 못 찾았어요.")
+        key = _keys(m.group(1))[0]
+        ok = hold(key, m.group(2) or "(사유 없음)")
+        return (f"⏸ {_label(key)} 보류. 의견은 다음 제작 때 반영할게요." if ok else f"{_label(key)}를 검토함에서 못 찾았어요.")
     if t.startswith("검토") or t in ("목록", "/start", "/list"):
         return _list_text()
     return None
