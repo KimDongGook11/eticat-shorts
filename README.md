@@ -29,6 +29,6 @@ queue/002-칼퇴/meta.json   ← title, description, tags, ig_caption, (선택) 
 Actions → **연결 점검** → Run (시험 업로드 체크 시 유튜브 비공개 잠금 여부까지 확인 후 바로 삭제)
 
 ## AI 꿀팁 (별도 줄)
-- `queue/ai01-…/` 처럼 넣고 meta.json에 `"lane": "ai"`, `"publish_on": "YYYY-MM-DD"`(매주 수요일), 필요하면 `"cover_ms"`(표지 시점).
+- `queue/ai01-…/` 처럼 넣고 meta.json에 `"lane": "ai"`, `"publish_on": "YYYY-MM-DD"`(매주 수·일요일), 필요하면 `"cover_ms"`(표지 시점).
 - `.github/workflows/publish-ai.yml`이 그날 18:00(AI_PUBLISH_TIME) 공개로 올림. 매일 11:30 에티캣 업로드와 서로 밀리지 않음.
 - 재생목록 `에티캣 · AI 꿀팁`은 처음 올릴 때 없으면 자동으로 만듦.
