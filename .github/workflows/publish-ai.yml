@@ -15,6 +15,9 @@ on:
       force:
         description: "오늘 이미 올렸어도 한 편 더 올리기 (true/false)"
         default: "false"
+      publish_now:
+        description: "공개 시각(18:00)을 기다리지 않고 지금 바로 공개 (true/false)"
+        default: "false"
 
 permissions:
   contents: write   # 인스타 임시 공개 주소(Release) + 업로드 기록 저장
@@ -56,6 +59,8 @@ jobs:
           pip install -q -r requirements.txt
       - name: 업로드
         run: |
+          # 바로 공개: 공개 시각을 이미 지난 00:00으로 두면 유튜브·인스타 모두 즉시 공개
+          if [ "${{ inputs.publish_now }}" = "true" ]; then export AI_PUBLISH_TIME=00:00; fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then python -m eticat.publish --lane ai --dry-run
           elif [ "${{ inputs.force }}" = "true" ]; then python -m eticat.publish --lane ai --force
           else python -m eticat.publish --lane ai; fi
